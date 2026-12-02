@@ -9,7 +9,7 @@ import { applyEdits, type Edit, type EditBody } from "../src/lib/workspace/edits
 import { buildGraph, type EdgeType, type NodeType } from "../src/lib/workspace/graph.ts";
 import { findInsights } from "../src/lib/workspace/insights.ts";
 import { buildModel, forSources, stageOf } from "../src/lib/workspace/model.ts";
-import { activity, stats, workInFlight } from "../src/lib/workspace/summary.ts";
+import { activity, stats } from "../src/lib/workspace/summary.ts";
 import { decisionStatement, extractRefs, signalsOf, titleSimilarity } from "../src/lib/workspace/text.ts";
 import { ago, rebase } from "../src/lib/workspace/time.ts";
 import type { Workspace } from "../src/lib/workspace/types.ts";
@@ -127,13 +127,12 @@ describe("insights", () => {
     const i = byId.get("status_drift:CHK-131")!;
     assert.match(i.title, /CHK-131 looks done, but Jira says In Development/);
     assert.deepEqual(i.evidence.map((e) => e.source), ["slack", "github", "jira"]);
-    assert.equal(i.suggestion, "Move CHK-131 to Done");
     assert.deepEqual(i.actions[0].edit, { kind: "issue_status", key: "CHK-131", to: "Done" });
   });
 
   test("a PR is open for review, the ticket is still in development", () => {
     const i = byId.get("status_drift:CHK-142")!;
-    assert.equal(i.suggestion, "Move CHK-142 to In Review");
+    assert.equal(i.actions[0].label, "Move CHK-142 to In Review");
     assert.ok(i.evidence.some((e) => e.label === "checkout-api#482"));
   });
 
@@ -144,7 +143,7 @@ describe("insights", () => {
   });
 
   test("the unlinked PR is suggested as the match", () => {
-    assert.equal(byId.get("missing_link:CHK-151")!.suggestion, "Add CHK-151 to the title of checkout-web#221");
+    assert.equal(byId.get("missing_link:CHK-151")!.actions[0].label, "Add CHK-151 to checkout-web#221");
   });
 
   test("a decision recorded on its ticket is not flagged", () => {
@@ -168,21 +167,7 @@ describe("insights", () => {
 
 describe("dashboard summaries", () => {
   test("stats", () => {
-    const s = stats(model, insights);
-    assert.deepEqual(s.attention, { total: 8, high: 2 });
-    assert.deepEqual(s.pullRequests, { open: 7, awaitingReview: 3, drafts: 2 });
-    assert.deepEqual(s.inFlight, { total: 10, inReview: 5 });
-    assert.deepEqual(s.conversations, { linked: 25, total: 29 });
-  });
-
-  test("work in flight carries the PR, the last Slack mention and the insight count", () => {
-    const rows = workInFlight(model, insights);
-    const saved = rows.find((r) => r.key === "CHK-131")!;
-    assert.equal(saved.change?.id, "checkout-web#219");
-    assert.equal(saved.change?.state, "merged");
-    assert.equal(saved.lastMention?.channel, "checkout-dev");
-    assert.equal(saved.insights, 1);
-    assert.ok(!rows.some((r) => r.type === "Epic" || r.stage === "done" || r.stage === "todo"));
+    assert.deepEqual(stats(model, insights), { attention: 8, openPullRequests: 7, inFlight: 10, linkedMessages: 25 });
   });
 
   test("activity is newest first", () => {

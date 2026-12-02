@@ -2,17 +2,16 @@
 // views can show the full item and offer the actions that fit it.
 
 import type { Decision, Model } from "./model.ts";
-import type { Channel, Issue, Person, PullRequest, Repository, SlackMessage } from "./types.ts";
+import type { Channel, Issue, Person, Repository, SlackMessage } from "./types.ts";
 
 export type Located =
-  | { type: "issue"; issue: Issue }
-  | { type: "pr"; id: string; pr: PullRequest }
+  | { type: "issue" | "comment"; issue: Issue }
+  | { type: "pr"; id: string }
   | { type: "message"; message: SlackMessage }
-  | { type: "comment"; issue: Issue; comment: NonNullable<Issue["comments"]>[number] }
   | { type: "thread"; root: SlackMessage }
   | { type: "channel"; channel: Channel }
   | { type: "repo"; repo: Repository }
-  | { type: "project"; key: string }
+  | { type: "project" }
   | { type: "person"; person: Person }
   | { type: "decision"; decision: Decision }
   | { type: "module"; repo: string; path: string };
@@ -20,57 +19,33 @@ export type Located =
 export function locate(model: Model, id: string): Located | null {
   const [kind, source, ...rest] = id.split(":");
   const key = rest.join(":");
+  const issue = kind === "workitem" ? model.issues.get(key) : [...model.issues.values()].find((i) => i.comments?.some((c) => c.id === key));
+  const message = model.messages.get(key);
+  const person = kind === "person" ? model.people.get(source) : model.byAccount[source as "github" | "jira" | "slack"]?.get(key);
+  const channel = model.ws.slack?.channels.find((c) => c.id === key);
+  const repo = model.ws.github?.repositories.find((r) => r.name === key);
+  const decision = model.decisions.find((d) => d.ts === key);
   switch (kind) {
-    case "workitem": {
-      const issue = model.issues.get(key);
+    case "workitem":
       return issue ? { type: "issue", issue } : null;
-    }
-    case "change": {
-      const pr = model.changes.get(key);
-      return pr ? { type: "pr", id: key, pr } : null;
-    }
-    case "message": {
-      if (source === "slack") {
-        const message = model.messages.get(key);
-        return message ? { type: "message", message } : null;
-      }
-      for (const issue of model.issues.values()) {
-        const comment = issue.comments?.find((c) => c.id === key);
-        if (comment) return { type: "comment", issue, comment };
-      }
-      return null;
-    }
-    case "conversation": {
-      const root = model.messages.get(key);
-      return root ? { type: "thread", root } : null;
-    }
-    case "container": {
-      if (source === "slack") {
-        const channel = model.ws.slack?.channels.find((c) => c.id === key);
-        return channel ? { type: "channel", channel } : null;
-      }
-      if (source === "github") {
-        const repo = model.ws.github?.repositories.find((r) => r.name === key);
-        return repo ? { type: "repo", repo } : null;
-      }
-      return model.ws.jira?.project.key === key ? { type: "project", key } : null;
-    }
-    case "person": {
-      const person = model.people.get(source);
+    case "change":
+      return model.changes.has(key) ? { type: "pr", id: key } : null;
+    case "message":
+      if (source === "slack") return message ? { type: "message", message } : null;
+      return issue ? { type: "comment", issue } : null;
+    case "conversation":
+      return message ? { type: "thread", root: message } : null;
+    case "container":
+      if (source === "slack") return channel ? { type: "channel", channel } : null;
+      if (source === "github") return repo ? { type: "repo", repo } : null;
+      return model.ws.jira?.project.key === key ? { type: "project" } : null;
+    case "person":
+    case "identity":
       return person ? { type: "person", person } : null;
-    }
-    case "identity": {
-      const person = model.byAccount[source as "github" | "jira" | "slack"]?.get(key);
-      return person ? { type: "person", person } : null;
-    }
-    case "decision": {
-      const decision = model.decisions.find((d) => d.ts === key);
+    case "decision":
       return decision ? { type: "decision", decision } : null;
-    }
-    case "module": {
-      const slash = key.indexOf("/");
-      return { type: "module", repo: key.slice(0, slash), path: key.slice(slash + 1) };
-    }
+    case "module":
+      return { type: "module", repo: key.slice(0, key.indexOf("/")), path: key.slice(key.indexOf("/") + 1) };
     default:
       return null;
   }

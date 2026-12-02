@@ -1,21 +1,19 @@
 "use client";
 
 // Everything about one item (ticket, pull request, message, thread, channel,
-// person, decision, ...) with the actions that fit it. Shown in the drawer
-// on the dashboard and in the graph's side panel; links between items call
-// onOpen, which each host handles its own way.
+// person, decision, ...) with the actions that fit it, in the graph's side
+// panel. Links between items call onOpen.
 
-import Link from "next/link";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Avatar } from "../avatar.tsx";
 import { SourceLogo } from "../brand.tsx";
-import { CheckIcon, FlagIcon, GraphIcon, XIcon } from "../icons.tsx";
+import { CheckIcon, FlagIcon, XIcon } from "../icons.tsx";
 import { TYPE_COLOR, TYPE_ICON } from "../node-style.ts";
 import { slackPermalink } from "../../lib/workspace/edits.ts";
 import { NODE_TYPES } from "../../lib/workspace/graph.ts";
 import type { Insight } from "../../lib/workspace/insights.ts";
 import { locate } from "../../lib/workspace/locate.ts";
-import { changeId, contextRefs, nodeId, personName, stageOf } from "../../lib/workspace/model.ts";
+import { changeId, contextRefs, mentionsOf, nodeId, personName, stageOf } from "../../lib/workspace/model.ts";
 import { plainSlackText } from "../../lib/workspace/text.ts";
 import { ago, stamp } from "../../lib/workspace/time.ts";
 import type { SlackMessage } from "../../lib/workspace/types.ts";
@@ -24,7 +22,7 @@ import styles from "./preview.module.css";
 
 type Open = (id: string) => void;
 
-export function ItemDetails({ id, onOpen, inGraph = false }: { id: string; onOpen: Open; inGraph?: boolean }) {
+export function ItemDetails({ id, onOpen }: { id: string; onOpen: Open }) {
   const { model, nodes, insights } = usePreview();
   const node = nodes.get(id);
   const located = useMemo(() => locate(model, id), [model, id]);
@@ -63,41 +61,39 @@ export function ItemDetails({ id, onOpen, inGraph = false }: { id: string; onOpe
         <ThreadSection message={located.type === "message" ? located.message : located.root} current={id} onOpen={onOpen} />
       )}
       {located?.type === "comment" && (
-        <Section title="On ticket">
-          <Row id={nodeId.issue(located.issue.key)} onOpen={onOpen} />
-        </Section>
+        <Rows title="On ticket" ids={[nodeId.issue(located.issue.key)]} onOpen={onOpen} />
       )}
       {located?.type === "channel" && <ChannelSection channelId={located.channel.id} onOpen={onOpen} />}
       {located?.type === "repo" && (
-        <Section title="Pull requests">
-          {[...model.changes.values()]
+        <Rows
+          title="Pull requests"
+          ids={[...model.changes.values()]
             .filter((p) => p.repo === located.repo.name)
             .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-            .map((p) => (
-              <Row key={changeId(p)} id={nodeId.change(changeId(p))} onOpen={onOpen} />
-            ))}
-        </Section>
+            .map((p) => nodeId.change(changeId(p)))}
+          onOpen={onOpen}
+        />
       )}
       {located?.type === "project" && (
-        <Section title="Issues">
-          {[...model.issues.values()]
+        <Rows
+          title="Issues"
+          ids={[...model.issues.values()]
             .filter((i) => i.type !== "Epic")
             .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-            .map((i) => (
-              <Row key={i.key} id={nodeId.issue(i.key)} onOpen={onOpen} />
-            ))}
-        </Section>
+            .map((i) => nodeId.issue(i.key))}
+          onOpen={onOpen}
+        />
       )}
       {located?.type === "person" && <PersonSection personId={located.person.id} onOpen={onOpen} />}
       {located?.type === "decision" && <DecisionSection ts={located.decision.ts} onOpen={onOpen} />}
       {located?.type === "module" && (
-        <Section title="Changes that touch it">
-          {[...model.changes.values()]
+        <Rows
+          title="Changes that touch it"
+          ids={[...model.changes.values()]
             .filter((p) => p.repo === located.repo && p.paths.includes(located.path))
-            .map((p) => (
-              <Row key={changeId(p)} id={nodeId.change(changeId(p))} onOpen={onOpen} />
-            ))}
-        </Section>
+            .map((p) => nodeId.change(changeId(p)))}
+          onOpen={onOpen}
+        />
       )}
 
       {node.fields.length > 0 && (
@@ -114,11 +110,6 @@ export function ItemDetails({ id, onOpen, inGraph = false }: { id: string; onOpe
       <Connections id={id} onOpen={onOpen} />
 
       <div className={styles.footer}>
-        {!inGraph && (
-          <Link className="btn btn-secondary btn-sm" href={`/graph?focus=${encodeURIComponent(id)}`}>
-            <GraphIcon /> Show in graph
-          </Link>
-        )}
         <span className={styles.footerNote}>Preview data. Changes stay in this browser.</span>
       </div>
     </div>
@@ -127,14 +118,13 @@ export function ItemDetails({ id, onOpen, inGraph = false }: { id: string; onOpe
 
 // --- pieces ------------------------------------------------------------------
 
-function Section({ title, count, children, action }: { title: string; count?: number; children: ReactNode; action?: ReactNode }) {
+function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   return (
     <section className={styles.section}>
       <div className={styles.sectionHead}>
         <h3>
           {title} {count !== undefined && <span className="subtle">{count}</span>}
         </h3>
-        {action}
       </div>
       <div className={styles.sectionBody}>{children}</div>
     </section>
@@ -142,7 +132,7 @@ function Section({ title, count, children, action }: { title: string; count?: nu
 }
 
 /** A clickable line for any item, styled by its node type. */
-export function Row({ id, onOpen, secondary, meta }: { id: string; onOpen: Open; secondary?: string; meta?: string }) {
+function Row({ id, onOpen, secondary, meta }: { id: string; onOpen: Open; secondary?: string; meta?: string }) {
   const { nodes } = usePreview();
   const node = nodes.get(id);
   if (!node) return null;
@@ -155,6 +145,16 @@ export function Row({ id, onOpen, secondary, meta }: { id: string; onOpen: Open;
       </span>
       {meta && <span className={styles.rowMeta}>{meta}</span>}
     </button>
+  );
+}
+
+function Rows({ title, count, ids, onOpen }: { title: string; count?: number; ids: string[]; onOpen: Open }) {
+  return (
+    <Section title={title} count={count}>
+      {ids.map((id) => (
+        <Row key={id} id={id} onOpen={onOpen} />
+      ))}
+    </Section>
   );
 }
 
@@ -289,13 +289,7 @@ function IssueSection({ issueKey, onOpen }: { issueKey: string; onOpen: Open }) 
         </button>
       </div>
 
-      {children.length > 0 && (
-        <Section title="Issues in this epic" count={children.length}>
-          {children.map((c) => (
-            <Row key={c.key} id={nodeId.issue(c.key)} onOpen={onOpen} />
-          ))}
-        </Section>
-      )}
+      {children.length > 0 && <Rows title="Issues in this epic" count={children.length} ids={children.map((c) => nodeId.issue(c.key))} onOpen={onOpen} />}
 
       <Section title="Pull requests" count={prs.length}>
         {prs.length ? prs.map((p) => <Row key={p} id={nodeId.change(p)} onOpen={onOpen} />) : <p className={styles.empty}>No pull request names {issue.key}.</p>}
@@ -336,9 +330,7 @@ function ChangeSection({ id, onOpen }: { id: string; onOpen: Open }) {
   const tickets = model.changeIssues.get(id) ?? [];
   const [linkKey, setLinkKey] = useState("");
   const candidates = [...model.issues.values()].filter((i) => i.type !== "Epic" && stageOf(i.status) !== "done");
-  const mentions = [...model.messages.values()]
-    .filter((m) => model.messageRefs.get(m.ts)!.changes.includes(id))
-    .sort((a, b) => b.at.localeCompare(a.at));
+  const mentions = mentionsOf(model, id);
   const channel = mentions[0]?.channel ?? model.ws.slack?.channels[0]?.id;
   const open = pr.state === "open" || pr.state === "draft";
 
@@ -457,14 +449,7 @@ function ThreadSection({ message, current, onOpen }: { message: SlackMessage; cu
         />
       </Section>
       {(refs.issues.length > 0 || refs.changes.length > 0) && (
-        <Section title="About">
-          {refs.issues.map((k) => (
-            <Row key={k} id={nodeId.issue(k)} onOpen={onOpen} />
-          ))}
-          {refs.changes.map((c) => (
-            <Row key={c} id={nodeId.change(c)} onOpen={onOpen} />
-          ))}
-        </Section>
+        <Rows title="About" ids={[...refs.issues.map(nodeId.issue), ...refs.changes.map(nodeId.change)]} onOpen={onOpen} />
       )}
     </>
   );
@@ -498,37 +483,18 @@ function PersonSection({ personId, onOpen }: { personId: string; onOpen: Open })
     <>
       <Section title="Accounts">
         <div className={styles.accounts}>
-          {github && (
-            <span>
-              <SourceLogo source="github" size={14} /> {github}
-            </span>
-          )}
-          {jira && (
-            <span>
-              <SourceLogo source="jira" size={14} /> {jira}
-            </span>
-          )}
-          {slack && (
-            <span>
-              <SourceLogo source="slack" size={14} /> {slack}
-            </span>
+          {(["github", "jira", "slack"] as const).map(
+            (source) =>
+              person.accounts[source] && (
+                <span key={source}>
+                  <SourceLogo source={source} size={14} /> {person.accounts[source]}
+                </span>
+              ),
           )}
         </div>
       </Section>
-      {assigned.length > 0 && (
-        <Section title="Working on" count={assigned.length}>
-          {assigned.map((i) => (
-            <Row key={i.key} id={nodeId.issue(i.key)} onOpen={onOpen} />
-          ))}
-        </Section>
-      )}
-      {prs.length > 0 && (
-        <Section title="Pull requests" count={prs.length}>
-          {prs.map((p) => (
-            <Row key={changeId(p)} id={nodeId.change(changeId(p))} onOpen={onOpen} />
-          ))}
-        </Section>
-      )}
+      {assigned.length > 0 && <Rows title="Working on" count={assigned.length} ids={assigned.map((i) => nodeId.issue(i.key))} onOpen={onOpen} />}
+      {prs.length > 0 && <Rows title="Pull requests" count={prs.length} ids={prs.map((p) => nodeId.change(changeId(p)))} onOpen={onOpen} />}
       {messages.length > 0 && (
         <Section title="Recent messages" count={messages.length}>
           {messages.slice(0, 5).map((m) => (
@@ -604,17 +570,5 @@ function Connections({ id, onOpen }: { id: string; onOpen: Open }) {
           </div>
         ))}
     </section>
-  );
-}
-
-/** A titled list of items, for "Open pull requests" and the like. */
-export function ItemList({ ids, onOpen, empty }: { ids: string[]; onOpen: Open; empty?: string }) {
-  if (ids.length === 0) return <p className={styles.empty}>{empty ?? "Nothing here."}</p>;
-  return (
-    <div className={styles.sectionBody}>
-      {ids.map((id) => (
-        <Row key={id} id={id} onOpen={onOpen} />
-      ))}
-    </div>
   );
 }

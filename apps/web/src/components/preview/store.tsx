@@ -13,7 +13,6 @@ import { buildGraph, type GraphEdge, type GraphNode, type KnowledgeGraph } from 
 import { findInsights, type Insight, type Severity } from "../../lib/workspace/insights.ts";
 import { buildModel, type Model } from "../../lib/workspace/model.ts";
 import type { Workspace } from "../../lib/workspace/types.ts";
-import { ItemDrawer } from "./item-drawer.tsx";
 import { Toast } from "./toast.tsx";
 
 interface Saved {
@@ -26,8 +25,6 @@ export interface NodeFlag {
   insights: Insight[];
 }
 
-export type DrawerView = { kind: "item"; id: string } | { kind: "list"; title: string; ids: string[] };
-
 export interface ToastState {
   id: number;
   text: string;
@@ -35,7 +32,6 @@ export interface ToastState {
 }
 
 interface Preview {
-  me: Me;
   now: number;
   workspace: Workspace;
   model: Model;
@@ -50,11 +46,7 @@ interface Preview {
   editCount: number;
   apply: (edit: EditBody, done: string) => void;
   dismiss: (insight: Insight) => void;
-  restore: (insightId?: string) => void;
   reset: () => void;
-  open: (view: DrawerView) => void;
-  openItem: (id: string) => void;
-  notify: (text: string) => void;
 }
 
 const PreviewContext = createContext<Preview | null>(null);
@@ -133,7 +125,6 @@ export function PreviewProvider({
   const key = `ember-preview:${me.id}`;
   const saved = useSyncExternalStore(subscribe, () => read(key), () => EMPTY);
   const [now, setNow] = useState(serverNow);
-  const [stack, setStack] = useState<DrawerView[]>([]);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
@@ -203,26 +194,13 @@ export function PreviewProvider({
     [key, notify],
   );
 
-  const restore = useCallback(
-    (insightId?: string) => {
-      const current = read(key);
-      write(key, { ...current, dismissed: insightId ? current.dismissed.filter((d) => d !== insightId) : [] });
-    },
-    [key],
-  );
-
   const reset = useCallback(() => {
     write(key, EMPTY);
-    setStack([]);
     notify("Preview data is back to the start");
   }, [key, notify]);
 
-  const open = useCallback((view: DrawerView) => setStack((s) => [...s, view]), []);
-  const openItem = useCallback((id: string) => open({ kind: "item", id }), [open]);
-
   const value = useMemo<Preview>(
     () => ({
-      me,
       now,
       workspace,
       model,
@@ -235,19 +213,14 @@ export function PreviewProvider({
       editCount: saved.edits.length,
       apply,
       dismiss,
-      restore,
       reset,
-      open,
-      openItem,
-      notify: (text: string) => notify(text),
     }),
-    [me, now, workspace, model, insights, dismissed, graph, nodes, adjacency, flags, saved.edits.length, apply, dismiss, restore, reset, open, openItem, notify],
+    [now, workspace, model, insights, dismissed, graph, nodes, adjacency, flags, saved.edits.length, apply, dismiss, reset],
   );
 
   return (
     <PreviewContext.Provider value={value}>
       {children}
-      <ItemDrawer stack={stack} onBack={() => setStack((s) => s.slice(0, -1))} onClose={() => setStack([])} />
       <Toast toast={toast} onDone={() => setToast(null)} />
     </PreviewContext.Provider>
   );

@@ -13,7 +13,7 @@ Next.js (App Router, TypeScript) serves the pages and the auth API from one Node
 | `/onboarding` | Step 2 of 2: a grid of the launch sources (GitHub, GitLab, Jira, Slack, Teams). Pick one or more. Anyone signed in without sources lands here. |
 | `/login` | Email and password. Goes back to `?next=` (same-site paths only). |
 | `/dashboard` | The active organization's real records, read from `source_records` for its tenant ([Dashboard data](#dashboard-data)): open pull requests, open issues and the last week's messages, the newest activity with a link to each original, and a record count and last activity per source. A tenant with no records, or a server on SQLite, gets an empty state. |
-| `/graph` | The knowledge graph, one shaded region per source (GitHub, Jira, Slack) with people in the middle and the cross-source links between them. Drag, zoom, search, filter by subgraph and node type. Click a node for the same details and actions as the drawer. `?focus=<node id>` opens on one node, and every "Show in graph" link uses it. |
+| `/graph` | The knowledge graph, one shaded region per source (GitHub, Jira, Slack) with people in the middle and the cross-source links between them. Drag, zoom, search, filter by subgraph and node type. Click a node for its details and the actions that fit it. `?focus=<node id>` opens on one node. |
 | `/organizations` | Create or join an organization. Anyone signed in who belongs to none lands here. Lists invites sent to your email and the organizations you're in ([Organizations](#organizations)). |
 | `/invite/<id>` | An invite link: log in or sign up, then accept or decline. Only the invited email can. |
 | `/settings` | The organization (name, slug, tenant, your role), its [connections](#connections), its members, invites (owners and admins), the linked tenant (Ember admins), then name, sources, preview data (reset), password, log out. |
@@ -31,7 +31,7 @@ A user who picked only GitLab or Teams sees an empty graph, because the preview 
 
 ## Preview data
 
-The graph (and the drawer and actions it shares with the preview) reads **`src/data/preview-workspace.json`**. The dashboard no longer does (EMBER-125). It describes a made-up team, Kestrel Labs, with:
+The graph reads **`src/data/preview-workspace.json`**. The dashboard no longer does (EMBER-125). It describes a made-up team, Kestrel Labs, with:
 - 6 people
 - 3 GitHub repositories and 11 pull requests
 - a Jira project with 17 issues, comments and status history
@@ -45,7 +45,7 @@ The records are a simplified form of what the connectors emit, keyed the way eac
 
 The preview works like the real product would.
 - Each insight has an action: move a ticket, flag it, re-run checks, link a PR to its ticket, record a decision on its ticket, or nudge a reviewer in Slack.
-- The detail drawer adds more: change a ticket's status, comment on it, reply in a thread, post in a channel.
+- The details panel adds more: change a ticket's status, comment on it, reply in a thread, post in a channel.
 
 Each action is saved as a small edit (`src/lib/workspace/edits.ts`). Edits are replayed on top of the snapshot, so insights, numbers and the graph are recalculated and a fixed problem goes away. A message offers Undo.
 
@@ -58,12 +58,12 @@ The rest is real code that keeps working when the data comes from the graph inst
 | `src/lib/workspace/load.ts` | The only place that reads the JSON. Swap this for the graph API later. |
 | `src/lib/workspace/edits.ts` | The changes a user can make, and replaying them onto a workspace. |
 | `src/lib/workspace/locate.ts` | From a graph node id back to the record behind it, for the detail views. |
-| `src/components/preview/` | The browser-side store, the detail drawer, the item details shared with the graph, and the Undo message. |
+| `src/components/preview/` | The browser-side store, the item details in the graph's panel, and the Undo message. |
 | `src/lib/workspace/model.ts` | Resolves people across sources. Links PRs to tickets (key in title or branch). Reads what each message mentions; replies inherit their thread's subject. |
 | `src/lib/workspace/text.ts` | Ticket keys, `repo#123`, PR links, Slack mentions and permalinks. Done, blocked and decision signals (keyword rules, standing in for the pipeline's extraction). |
 | `src/lib/workspace/insights.ts` | The rules: blockers, failing checks, status drift, stale reviews, missing links, unrecorded decisions. Each rule needs only the sources it reads. |
 | `src/lib/workspace/graph.ts` | Builds the graph in the ontology's terms: the nine node types, the relationship names from `services/pipeline/ontology/edges.py`, and `<tenant>_<source>` subgraph ids. A test checks every edge against the allowed endpoint pairs. |
-| `src/lib/workspace/summary.ts` | The preview's dashboard numbers, work table and activity feed. Nothing shows them now; they return with ticket-to-PR linking. |
+| `src/lib/workspace/summary.ts` | The landing page's numbers, activity and per-source counts. |
 
 ## Dashboard data
 
@@ -404,7 +404,7 @@ Give the tests a database of their own: they leave their test accounts behind. W
   - the preview data's consistency
   - the exact insights it produces
   - filtering by source
-  - the dashboard numbers
+  - the landing page's numbers
   - the graph's fit to the ontology
   - that each insight's action resolves it, and only it
 

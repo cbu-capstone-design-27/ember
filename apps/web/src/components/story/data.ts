@@ -4,15 +4,13 @@
 // the knowledge graph. Server-side only: it reads the preview snapshot.
 
 import type { SourceId } from "../../lib/sources.ts";
-import { buildGraph, type EdgeType, type NodeType } from "../../lib/workspace/graph.ts";
+import { buildGraph, sourceOf, type EdgeType, type NodeType } from "../../lib/workspace/graph.ts";
 import { findInsights } from "../../lib/workspace/insights.ts";
 import { loadPreviewWorkspace } from "../../lib/workspace/load.ts";
 import { buildModel, changeId, nodeId, personName } from "../../lib/workspace/model.ts";
 import { plainSlackText } from "../../lib/workspace/text.ts";
 import { activity, sourceSummaries, type ActivityItem } from "../../lib/workspace/summary.ts";
 import { ago } from "../../lib/workspace/time.ts";
-
-const SOURCES: SourceId[] = ["github", "jira", "slack"];
 
 export const DRIFT_KEY = "CHK-131";
 
@@ -76,9 +74,8 @@ function clip(text: string, max: number) {
 }
 
 function load() {
-  const { workspace, now } = loadPreviewWorkspace(SOURCES);
-  const model = buildModel(workspace);
-  return { model, now };
+  const { workspace, now } = loadPreviewWorkspace(["github", "jira", "slack"]);
+  return { model: buildModel(workspace), now };
 }
 
 export function driftStory(): Drift {
@@ -118,7 +115,7 @@ export function driftStory(): Drift {
       },
     },
     flag: insight.title,
-    action: insight.actions[0]?.label ?? `Move ${DRIFT_KEY} to Done`,
+    action: insight.actions[0].label,
   };
 }
 
@@ -167,7 +164,7 @@ export function miniGraph(): MiniGraph {
   const sideOf = (id: string) => {
     const n = byId.get(id)!;
     if (n.type === "Person") return "people";
-    return n.source ?? n.subgraph?.split("_").pop() ?? "jira";
+    return sourceOf(n) ?? "jira";
   };
   const linked = (id: string) =>
     graph.edges.flatMap((e) => (e.source === id ? [e.target] : e.target === id ? [e.source] : [])).filter((x) => byId.get(x)?.type !== "Identity");
@@ -217,12 +214,11 @@ export function miniGraph(): MiniGraph {
   const place = (id: string, depth: 0 | 1 | 2) => {
     const n = byId.get(id)!;
     const [x, y] = at(id, depth);
-    const src = n.type === "Person" ? null : ((n.source ?? n.subgraph?.split("_").pop()) as SourceId);
     return {
       id,
       type: n.type,
       label: n.label,
-      source: src,
+      source: n.type === "Person" ? null : sourceOf(n)!,
       depth,
       x: Math.round((50 + (x / ASPECT) * 100) * 10) / 10,
       y: Math.round((50 + y * 100) * 10) / 10,
@@ -253,16 +249,11 @@ export function connectStory(): ConnectStory {
   const { model, now } = load();
   const graph = buildGraph(model, now);
   const all: SourceId[] = ["github", "gitlab", "jira", "slack"];
-  const details = new Map(sourceSummaries(model, all).map((s) => [s.id, s.detail ?? null]));
   return {
     tenant: model.ws.organization.tenant,
     nodes: graph.nodes.length,
     edges: graph.edges.length,
-    sources: all.map((id) => ({
-      id,
-      detail: details.get(id) ?? null,
-      status: details.get(id) ? "linked" : "no preview data",
-    })),
+    sources: sourceSummaries(model, all).map((s) => ({ ...s, status: s.detail ? "linked" : "no preview data" })),
   };
 }
 
@@ -297,7 +288,7 @@ export interface FeatureData {
   timeline: Array<{ source: SourceId; when: string; text: string; hot?: boolean }>;
   decision: { who: string; where: string; text: string; issues: string[] };
   person: { name: string; title: string; accounts: Array<{ source: SourceId; handle: string }> };
-  activity: Array<Pick<ActivityItem, "id" | "source" | "actor" | "action" | "target"> & { when: string }>;
+  activity: Array<ActivityItem & { when: string }>;
   counts: { nodes: number; edges: number; subgraphs: string[] };
 }
 
@@ -318,14 +309,14 @@ export function featureData(): FeatureData {
   const channel = model.ws.slack!.channels.find((c) => c.id === m.channel)!;
 
   const p = model.people.get("priya") ?? [...model.people.values()][0];
-  const accounts = (["github", "jira", "slack"] as const).filter((src) => p.accounts[src]).map((src) => ({ source: src as SourceId, handle: p.accounts[src]! }));
+  const accounts = (["github", "jira", "slack"] as const).filter((source) => p.accounts[source]).map((source) => ({ source, handle: p.accounts[source]! }));
 
   const graph = buildGraph(model, now);
   return {
     timeline,
     decision: { who: personName(model, "slack", m.user), where: `#${channel.name}`, text: d.statement, issues: d.issues },
     person: { name: p.name, title: p.title, accounts },
-    activity: activity(model, 11).map((a) => ({ id: a.id, source: a.source, actor: a.actor, action: a.action, target: a.target, when: ago(a.at, now) })),
+    activity: activity(model, 11).map((a) => ({ ...a, when: ago(a.at, now) })),
     counts: { nodes: graph.nodes.length, edges: graph.edges.length, subgraphs: [...new Set(graph.nodes.map((n) => n.subgraph).filter((x): x is string => !!x))] },
   };
 }

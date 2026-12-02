@@ -2,7 +2,7 @@
 // comment, re-run checks, link a PR, post in Slack. Each is a small record
 // replayed on top of the snapshot, so the dashboard and the graph recompute
 // from the result exactly as they would from real data. Today the records
-// live in the browser (preview-store.tsx); with real sources each one
+// live in the browser (components/preview/store.tsx); with real sources each one
 // becomes a call to that source's API.
 
 import type { Person, Workspace } from "./types.ts";
@@ -51,61 +51,33 @@ export function applyEdits(ws: Workspace, edits: readonly Edit[], me: Me): Works
   const issues = new Map((out.jira?.issues ?? []).map((i) => [i.key, i]));
   const prs = new Map((out.github?.pullRequests ?? []).map((p) => [`${p.repo}#${p.number}`, p]));
 
-  [...edits]
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .forEach((edit) => {
-      switch (edit.kind) {
-        case "issue_status": {
-          const issue = issues.get(edit.key);
-          if (!issue || issue.status === edit.to) return;
-          issue.history.push({ at: edit.at, by: handles.jira, from: issue.status, to: edit.to });
-          issue.status = edit.to;
-          issue.updatedAt = edit.at;
-          return;
-        }
-        case "issue_flag": {
-          const issue = issues.get(edit.key);
-          if (!issue) return;
-          issue.flagged = edit.flagged;
-          issue.updatedAt = edit.at;
-          return;
-        }
-        case "issue_comment": {
-          const issue = issues.get(edit.key);
-          if (!issue) return;
-          (issue.comments ??= []).push({ id: edit.id, author: handles.jira, at: edit.at, body: edit.body });
-          issue.updatedAt = edit.at;
-          return;
-        }
-        case "pr_title": {
-          const pr = prs.get(edit.change);
-          if (!pr) return;
-          pr.title = edit.title;
-          pr.updatedAt = edit.at;
-          return;
-        }
-        case "pr_checks": {
-          const pr = prs.get(edit.change);
-          if (!pr) return;
-          pr.checks = edit.checks;
-          if (edit.checks !== "failing") delete pr.failingChecks;
-          pr.updatedAt = edit.at;
-          return;
-        }
-        case "slack_message": {
-          if (!out.slack?.channels.some((c) => c.id === edit.channel)) return;
-          out.slack.messages.push({
-            ts: editTs(edit),
-            channel: edit.channel,
-            user: handles.slack,
-            at: edit.at,
-            text: edit.text,
-            ...(edit.threadTs ? { threadTs: edit.threadTs } : {}),
-          });
-          return;
-        }
+  for (const edit of [...edits].sort((a, b) => a.at.localeCompare(b.at))) {
+    if (edit.kind === "slack_message") {
+      if (!out.slack?.channels.some((c) => c.id === edit.channel)) continue;
+      const { channel, at, text, threadTs } = edit;
+      out.slack.messages.push({ ts: editTs(edit), channel, user: handles.slack, at, text, ...(threadTs ? { threadTs } : {}) });
+    } else if (edit.kind === "pr_title" || edit.kind === "pr_checks") {
+      const pr = prs.get(edit.change);
+      if (!pr) continue;
+      if (edit.kind === "pr_title") pr.title = edit.title;
+      else {
+        pr.checks = edit.checks;
+        if (edit.checks !== "failing") delete pr.failingChecks;
       }
-    });
+      pr.updatedAt = edit.at;
+    } else {
+      const issue = issues.get(edit.key);
+      if (!issue) continue;
+      if (edit.kind === "issue_flag") issue.flagged = edit.flagged;
+      else if (edit.kind === "issue_comment") (issue.comments ??= []).push({ id: edit.id, author: handles.jira, at: edit.at, body: edit.body });
+      else if (issue.status === edit.to) continue;
+      else {
+        issue.history.push({ at: edit.at, by: handles.jira, from: issue.status, to: edit.to });
+        issue.status = edit.to;
+      }
+      issue.updatedAt = edit.at;
+    }
+  }
   return out;
 }
 

@@ -27,7 +27,7 @@ import { TYPE_COLOR, TYPE_ICON } from "../../../components/node-style.ts";
 import { ItemDetails } from "../../../components/preview/item-details.tsx";
 import { usePreview } from "../../../components/preview/store.tsx";
 import type { SourceId } from "../../../lib/sources.ts";
-import { NODE_TYPES, type EdgeType, type GraphEdge, type GraphNode, type NodeType } from "../../../lib/workspace/graph.ts";
+import { NODE_TYPES, SOURCE_LABEL, sourceOf, type EdgeType, type GraphEdge, type GraphNode, type NodeType } from "../../../lib/workspace/graph.ts";
 import styles from "./graph.module.css";
 
 type GroupKey = "github" | "jira" | "slack" | "people";
@@ -122,19 +122,15 @@ const LINK_DISTANCE: Partial<Record<EdgeType, number>> = {
   ASSIGNED_TO: 75,
 };
 
-const SOURCE_LABEL: Record<string, string> = { github: "GitHub", jira: "Jira", slack: "Slack", gitlab: "GitLab", teams: "Teams" };
-
 function groupOf(n: GraphNode): GroupKey {
   if (n.type === "Person") return "people";
-  const source = n.source ?? n.subgraph?.split("_").pop();
+  const source = sourceOf(n);
   return source === "github" || source === "jira" || source === "slack" ? source : "people";
 }
 
 /** Source filter key: Person nodes are cross-source and always shown. */
 function sourceKey(n: GraphNode): SourceId | null {
-  if (n.type === "Person") return null;
-  const s = n.source ?? n.subgraph?.split("_").pop();
-  return (s as SourceId) ?? null;
+  return n.type === "Person" ? null : (sourceOf(n) ?? null);
 }
 
 function hash(text: string): number {
@@ -899,7 +895,7 @@ function Explorer({ focus }: { focus?: string }) {
             </button>
           </div>
           <div className={styles.panelBody}>
-            <ItemDetails key={selectedNode.id} id={selectedNode.id} onOpen={reveal} inGraph />
+            <ItemDetails key={selectedNode.id} id={selectedNode.id} onOpen={reveal} />
           </div>
         </aside>
       )}

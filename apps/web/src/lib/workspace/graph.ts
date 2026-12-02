@@ -64,6 +64,11 @@ export interface GraphEdge {
   detail?: string;
 }
 
+/** The source whose subgraph a node is in, also for modules and decisions. */
+export function sourceOf(node: GraphNode): SourceId | undefined {
+  return node.source ?? (node.subgraph?.split("_").pop() as SourceId | undefined);
+}
+
 export interface KnowledgeGraph {
   nodes: GraphNode[];
   edges: GraphEdge[];
@@ -76,11 +81,12 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
   const tenant = ws.organization.tenant;
   const subgraph = (source: SourceId) => `${tenant}_${source}`;
 
+  // A node from a source lives in that source's subgraph.
   const addNode = (node: GraphNode) => {
-    if (!nodes.has(node.id)) nodes.set(node.id, node);
+    if (!nodes.has(node.id)) nodes.set(node.id, node.source ? { ...node, subgraph: subgraph(node.source) } : node);
   };
-  const addEdge = (source: string, type: EdgeType, target: string, detail?: string) => {
-    if (source === target || !nodes.has(source) || !nodes.has(target)) return;
+  const addEdge = (source: string | undefined, type: EdgeType, target: string | undefined, detail?: string) => {
+    if (!source || !target || source === target || !nodes.has(source) || !nodes.has(target)) return;
     const id = `${source}|${type}|${target}`;
     if (!edges.has(id)) edges.set(id, { id, source, target, type, detail });
   };
@@ -108,10 +114,9 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
         type: "Identity",
         source,
         label: handle,
-        title: `${handle} on ${sourceName(source)}`,
-        subtitle: `Identity · ${sourceName(source)}`,
+        title: `${handle} on ${SOURCE_LABEL[source]}`,
+        subtitle: `Identity · ${SOURCE_LABEL[source]}`,
         fields: [{ label: "Resolves to", value: p.name }],
-        subgraph: subgraph(source),
       });
       addEdge(id, "RESOLVES_TO", nodeId.person(p.id));
     }
@@ -132,7 +137,6 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
       title: `${ws.jira.project.name} (${ws.jira.project.key})`,
       subtitle: "Jira project",
       fields: [{ label: "Site", value: ws.jira.site }],
-      subgraph: subgraph("jira"),
     });
     for (const issue of model.issues.values()) {
       addNode({
@@ -151,7 +155,6 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
           ...(issue.epic ? [{ label: "Epic", value: issue.epic }] : []),
           { label: "Updated", value: when(issue.updatedAt) },
         ],
-        subgraph: subgraph("jira"),
         at: issue.updatedAt,
         state: issue.type === "Epic" ? "epic" : stageOf(issue.status),
       });
@@ -159,10 +162,8 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
     for (const issue of model.issues.values()) {
       const id = nodeId.issue(issue.key);
       addEdge(project, "CONTAINS", id);
-      const assignee = person("jira", issue.assignee);
-      if (assignee) addEdge(assignee, "ASSIGNED_TO", id);
-      const reporter = person("jira", issue.reporter);
-      if (reporter) addEdge(reporter, "AUTHORED", id);
+      addEdge(person("jira", issue.assignee), "ASSIGNED_TO", id);
+      addEdge(person("jira", issue.reporter), "AUTHORED", id);
       if (issue.epic) addEdge(id, "RELATES_TO", nodeId.issue(issue.epic), "epic");
       for (const link of issue.links ?? []) addEdge(id, "RELATES_TO", nodeId.issue(link.key), link.type);
       for (const c of issue.comments ?? []) {
@@ -179,12 +180,10 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
             { label: "Author", value: personName(model, "jira", c.author) },
             { label: "Posted", value: when(c.at) },
           ],
-          subgraph: subgraph("jira"),
           at: c.at,
         });
         addEdge(cid, "REFERENCES", id, "comment on");
-        const author = person("jira", c.author);
-        if (author) addEdge(author, "AUTHORED", cid);
+        addEdge(person("jira", c.author), "AUTHORED", cid);
       }
     }
   }
@@ -201,7 +200,6 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
         subtitle: "GitHub repository",
         body: repo.description,
         fields: [],
-        subgraph: subgraph("github"),
       });
     }
     for (const pr of model.changes.values()) {
@@ -220,16 +218,13 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
           { label: "Size", value: `+${pr.additions} −${pr.deletions}` },
           { label: pr.mergedAt ? "Merged" : "Opened", value: when(pr.mergedAt ?? pr.createdAt) },
         ],
-        subgraph: subgraph("github"),
         at: pr.mergedAt ?? pr.updatedAt,
         state: pr.state,
       });
       addEdge(nodeId.repository(pr.repo), "CONTAINS", id);
-      const author = person("github", pr.author);
-      if (author) addEdge(author, "AUTHORED", id);
+      addEdge(person("github", pr.author), "AUTHORED", id);
       for (const r of pr.reviews) {
         const reviewer = person("github", r.reviewer);
-        if (!reviewer) continue;
         if (r.state === "requested") addEdge(reviewer, "ASSIGNED_TO", id, "review requested");
         else addEdge(reviewer, "REVIEWED", id, r.state.replace("_", " "));
       }
@@ -264,7 +259,6 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
         subtitle: "Slack channel",
         body: c.topic,
         fields: [],
-        subgraph: subgraph("slack"),
       });
     }
     const nameOf = (uid: string) => model.byAccount.slack.get(uid)?.name;
@@ -285,7 +279,6 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
           { label: "Posted", value: when(m.at) },
           ...(model.signals.get(m.ts)!.length ? [{ label: "Signals", value: model.signals.get(m.ts)!.join(", ") }] : []),
         ],
-        subgraph: subgraph("slack"),
         at: m.at,
       });
     }
@@ -305,7 +298,6 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
           { label: "Started by", value: personName(model, "slack", root.user) },
           { label: "Last reply", value: when(replies[replies.length - 1].at) },
         ],
-        subgraph: subgraph("slack"),
         at: replies[replies.length - 1].at,
       });
       addEdge(nodeId.channel(root.channel), "CONTAINS", tid);
@@ -317,15 +309,11 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
     }
     for (const m of model.messages.values()) {
       const id = nodeId.message(m.ts);
-      const author = person("slack", m.user);
-      if (author) addEdge(author, "AUTHORED", id);
+      addEdge(person("slack", m.user), "AUTHORED", id);
       const refs = model.messageRefs.get(m.ts)!;
       for (const key of refs.issues) addEdge(id, "REFERENCES", nodeId.issue(key));
       for (const cid of refs.changes) addEdge(id, "REFERENCES", nodeId.change(cid));
-      for (const uid of refs.people) {
-        const p = person("slack", uid);
-        if (p) addEdge(id, "REFERENCES", p);
-      }
+      for (const uid of refs.people) addEdge(id, "REFERENCES", person("slack", uid));
     }
     for (const d of model.decisions) {
       const did = nodeId.decision(d.ts);
@@ -365,9 +353,7 @@ export function buildGraph(model: Model, now: number): KnowledgeGraph {
   return { nodes: [...nodes.values()], edges: [...edges.values()] };
 }
 
-function sourceName(source: SourceId): string {
-  return { github: "GitHub", gitlab: "GitLab", jira: "Jira", slack: "Slack", teams: "Teams" }[source];
-}
+export const SOURCE_LABEL: Record<SourceId, string> = { github: "GitHub", gitlab: "GitLab", jira: "Jira", slack: "Slack", teams: "Teams" };
 
 function truncate(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;

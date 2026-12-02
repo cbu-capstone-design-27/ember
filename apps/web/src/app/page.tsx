@@ -64,10 +64,10 @@ export default async function Home() {
   const hits = searchPreview(QUESTION);
 
   const figures = [
-    { label: "Needs attention", value: s.attention.total, hot: s.attention.high > 0 },
-    { label: "Open pull requests", value: s.pullRequests?.open ?? 0 },
-    { label: "Tickets in flight", value: s.inFlight?.total ?? 0 },
-    { label: "Messages about work", value: s.conversations?.linked ?? 0 },
+    { label: "Needs attention", value: s.attention, hot: insights.some((i) => i.severity === "high") },
+    { label: "Open pull requests", value: s.openPullRequests },
+    { label: "Tickets in flight", value: s.inFlight },
+    { label: "Messages about work", value: s.linkedMessages },
   ];
 
   return (
