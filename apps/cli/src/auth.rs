@@ -341,7 +341,7 @@ fn parse_url(url: &str) -> Result<String, Error> {
     Ok(url.trim_end_matches('/').to_string())
 }
 
-fn is_http(url: &str) -> bool {
+pub(crate) fn is_http(url: &str) -> bool {
     Url::parse(url).is_ok_and(|url| matches!(url.scheme(), "http" | "https"))
 }
 

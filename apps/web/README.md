@@ -216,6 +216,7 @@ Credentials an owner connects with (a Jira token, a Slack bot token, a GitLab ac
 An organization's owners and admins connect GitHub in Settings → Connections (EMBER-130). This follows [ADR 0010](../../docs/adr/0010-connecting-sources.md). Connecting maps an installation of the `ember-ingest` App to the organization's tenant in ingestion's `installations` table. It then hands the deliveries GitHub already sent for it to enrich, with no `make map-tenant`. Members see what is connected.
 
 - **Connect GitHub** (`/connect/github`) sends the owner to install the App, with a `state` that a signed, 15-minute cookie ties to this browser, user and organization.
+- **From the CLI** (EMBER-162), `ember connect github` runs the same flow. `GET /api/connect/github` (bearer token, like `/api/whoami`) answers for the token's active organization: its live GitHub connections, whether the user may connect, and a `connectUrl`. That URL is `/connect/github?organization=<id>`, which names the organization instead of the browser's active one. `connector()` still checks the user belongs to it and is an owner or admin, and the callback checks ownership as below. The CLI polls the endpoint until a connection appears.
 - **Connect an existing installation** (`/connect/github?existing=1`) signs them in to GitHub instead, then lists the App's installations they can see (`/connect/github/pick`).
   - They can tick only the ones they administer: their own personal account, or an organization they own.
   - Installations another organization holds are shown, but can't be ticked.
