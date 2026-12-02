@@ -1,6 +1,6 @@
 # apps/cli
 
-`ember`, the Ember command-line interface. Epic EMBER-11; the scaffold and `ember status` are EMBER-82, `ember auth` is EMBER-87, the terminal UI is EMBER-120, `ember init` is EMBER-123, `ember org` is EMBER-161. Written in Rust ([ADR 0007](../../docs/adr/0007-cli-in-rust.md)).
+`ember`, the Ember command-line interface. Epic EMBER-11; the scaffold and `ember status` are EMBER-82, `ember auth` is EMBER-87, the terminal UI is EMBER-120, `ember init` is EMBER-123, `ember org` is EMBER-161, `ember connect` is EMBER-162. Written in Rust ([ADR 0007](../../docs/adr/0007-cli-in-rust.md)).
 
 | Command | What it does |
 | --- | --- |
@@ -11,6 +11,7 @@
 | `ember auth logout` | End the sign-in on the web app and delete the stored token. |
 | `ember init` | Point the project's coding agents at Ember: add an Ember section to `AGENTS.md`, and make `CLAUDE.md` import it. See [Set up a project](#set-up-a-project). |
 | `ember org list`, `create`, `join`, `leave` | Your organizations, the same ones as the web app's Organizations page. See [Organizations](#organizations). |
+| `ember connect github` | Install the GitHub App for your organization through the browser, and wait until it is connected. See [Connect GitHub](#connect-github). |
 
 ## Install
 
@@ -159,6 +160,27 @@ $ ember org list --json
 ```
 
 `create` and `join` answer `{"organization": {...}}` with the same fields. `leave` answers `{"left": {"name": ..., "slug": ...}}`. Errors still go to stderr as text, with the exit codes of [Sign in](#sign-in): 1 when the web app refuses (slug taken, invite used or for another email, not logged in), 2 for bad arguments.
+
+## Connect GitHub
+
+`ember connect github` connects the organization you are signed in to (the one `ember org list` marks with `*`) to GitHub, the same connection Settings → Connections makes in the web app.
+
+```console
+$ ember connect github
+Connecting GitHub to Kestrel Labs (kestrel-labs).
+Install the ember-ingest GitHub App at https://…/connect/github?organization=…
+Log in to the web app in that browser first if it asks.
+Waiting for you to finish in the browser (Ctrl+C to stop)...
+Connected GitHub (kestrel-labs) to Kestrel Labs (kestrel-labs).
+```
+
+It opens the link in your browser (`--no-browser` only prints it), then asks the web app every few seconds until the connection shows up. The install is checked by the web app exactly as in Settings: GitHub has to list the installation for the account you sign in with, so the CLI never sees a GitHub credential.
+
+- **Already connected:** it says which GitHub accounts are connected and exits 0, without opening anything.
+- **Who can connect:** owners and admins. A member gets an error naming that, and no link.
+- **Waiting:** it gives up after 10 minutes (`--wait <seconds>` changes it) with an error that says to run it again. Ctrl+C stops it too. If you cancel on GitHub's page, the CLI can't tell, so it waits out the time. The same error covers both.
+- **If the browser asks you to log in,** it lands on Settings afterwards, not on GitHub. Run `ember connect github` again, or open the link once more.
+- Exit codes are those of [Sign in](#sign-in): 1 for every failure above.
 
 ## Set up a project
 

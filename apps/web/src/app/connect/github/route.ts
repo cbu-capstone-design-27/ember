@@ -3,6 +3,7 @@
 // `?existing=1` it signs them in to GitHub instead, to pick an installation
 // that already exists. Either way GitHub comes back to ./callback with our
 // state, which a signed cookie ties to this browser, user and organization.
+// `?organization=<id>` picks the organization instead of the browser's active one (EMBER-162).
 
 import { NextResponse, type NextRequest } from "next/server";
 import {
@@ -23,7 +24,9 @@ export async function GET(request: NextRequest) {
   const main = onMainAddress(request);
   if (main) return NextResponse.redirect(main);
 
-  const who = await connector(request.headers);
+  // `?organization=<id>` is how `ember connect github` names the organization its user is signed in
+  // to; connector() still checks they belong to it and may connect sources. Settings sends none.
+  const who = await connector(request.headers, request.nextUrl.searchParams.get("organization") ?? undefined);
   if (!who.ok) {
     // Back to Settings, not here: log-in follows `next` with a client-side navigation, which can't
     // follow this route's redirect to github.com

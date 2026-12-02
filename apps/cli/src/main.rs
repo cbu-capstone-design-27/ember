@@ -1,6 +1,7 @@
 //! `ember`, the Ember command-line interface (epic EMBER-11).
 
 mod auth;
+mod connect;
 mod db;
 mod init;
 mod org;
@@ -46,6 +47,27 @@ enum Command {
     Org {
         #[command(subcommand)]
         command: OrgCommand,
+    },
+    /// Connect the organization you are signed in to to a source
+    Connect {
+        #[command(subcommand)]
+        command: ConnectCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum ConnectCommand {
+    /// Install the GitHub App for your organization, through the browser
+    Github {
+        /// Only print the link; don't open a browser
+        #[arg(long)]
+        no_browser: bool,
+        /// Give up after this many seconds without a connection
+        #[arg(long, value_name = "SECONDS", default_value_t = connect::DEFAULT_WAIT_SECONDS)]
+        wait: u64,
+        /// Milliseconds between two checks with the web app
+        #[arg(long, hide = true, default_value_t = connect::DEFAULT_POLL_MS)]
+        poll_ms: u64,
     },
 }
 
@@ -161,6 +183,13 @@ async fn main() -> ExitCode {
             AuthCommand::Logout => auth::logout().await,
         },
         Some(Command::Init { dry_run }) => init::run(dry_run).await,
+        Some(Command::Connect { command }) => match command {
+            ConnectCommand::Github {
+                no_browser,
+                wait,
+                poll_ms,
+            } => connect::github(no_browser, wait, poll_ms).await,
+        },
         Some(Command::Org { command }) => match command {
             OrgCommand::List { json } => org::list(json).await,
             OrgCommand::Create { name, slug, json } => org::create(name, slug, json).await,
