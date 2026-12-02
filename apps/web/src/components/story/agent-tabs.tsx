@@ -8,6 +8,7 @@ import { useState, type KeyboardEvent } from "react";
 import { ClaudeLogo, CodexLogo, CursorLogo } from "../logos/index.ts";
 import { SourceLogo } from "../brand.tsx";
 import type { SearchHit } from "./data.ts";
+import { Snippet } from "./text.tsx";
 import styles from "./agents.module.css";
 
 const DB = "postgresql://…";
@@ -53,15 +54,6 @@ const AGENTS = [
 }`,
   },
 ] as const;
-
-/** Renders ts_headline-style **bold** matches. */
-function Snippet({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}
-    </>
-  );
-}
 
 export function AgentTabs({ question, hits }: { question: string; hits: SearchHit[] }) {
   const [active, setActive] = useState(0);

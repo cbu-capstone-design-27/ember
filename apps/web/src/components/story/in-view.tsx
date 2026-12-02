@@ -32,6 +32,25 @@ export function useReducedMotion(): boolean {
 }
 
 /**
+ * Steps through a story, `durations` ms each, looping while `ref` is on
+ * screen. With reduced motion it shows the last step and stays still.
+ */
+export function useStory(durations: number[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref);
+  const reduced = useReducedMotion();
+  const [step, setStep] = useState(0);
+  const last = durations.length - 1;
+  const wait = durations[step];
+  useEffect(() => {
+    if (reduced || !inView) return;
+    const timer = setTimeout(() => setStep(step >= last ? 0 : step + 1), wait);
+    return () => clearTimeout(timer);
+  }, [step, last, wait, inView, reduced]);
+  return { ref, shown: reduced ? last : step };
+}
+
+/**
  * A wrapper whose CSS animations pause while it is off screen
  * (`data-paused` → `animation-play-state: paused` in story.module.css).
  */

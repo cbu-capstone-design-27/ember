@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { EmberMark, SourceLogo, Wordmark } from "../components/brand.tsx";
@@ -11,6 +11,7 @@ import { PauseOffscreen, WhenVisible } from "../components/story/in-view.tsx";
 import { MiniGraphView } from "../components/story/mini-graph.tsx";
 import { Embers } from "../components/story/embers.tsx";
 import storyStyles from "../components/story/story.module.css";
+import { Dotted } from "../components/story/text.tsx";
 import { getCurrentUser } from "../lib/session.ts";
 import { SOURCES, type SourceId } from "../lib/sources.ts";
 import { findInsights, INSIGHT_KINDS } from "../lib/workspace/insights.ts";
@@ -47,6 +48,37 @@ const TILES = [
 
 const PREVIEW: SourceId[] = ["github", "jira", "slack"];
 const QUESTION = "saved cards";
+
+function Cta() {
+  return (
+    <div className={styles.cta}>
+      <Link className="btn btn-primary btn-lg" href="/signup">
+        Create an account
+      </Link>
+      <Link className="btn btn-secondary btn-lg" href="/login">
+        Log in
+      </Link>
+    </div>
+  );
+}
+
+/** A titled section; with a `lede`, the text sits beside the content. */
+function Section({ id, title, lede, children }: { id?: string; title: string; lede?: ReactNode; children: ReactNode }) {
+  const heading = <h2 className={styles.sectionTitle}>{title}</h2>;
+  return (
+    <section id={id} className={lede ? `${styles.section} ${styles.split}` : styles.section}>
+      {lede ? (
+        <div className={styles.splitText}>
+          {heading}
+          <p className={styles.sectionLede}>{lede}</p>
+        </div>
+      ) : (
+        heading
+      )}
+      {children}
+    </section>
+  );
+}
 
 export default async function Home() {
   const user = await getCurrentUser();
@@ -118,21 +150,13 @@ export default async function Home() {
               Ember turns your team&apos;s GitHub, Jira and Slack history into a knowledge graph of decisions, tickets,
               people and code, and serves it to Claude&nbsp;Code, Codex and Cursor over MCP.
             </p>
-            <div className={styles.cta}>
-              <Link className="btn btn-primary btn-lg" href="/signup">
-                Create an account
-              </Link>
-              <Link className="btn btn-secondary btn-lg" href="/login">
-                Log in
-              </Link>
-            </div>
+            <Cta />
           </section>
 
           <AgentStack asks={agentAsks()} />
         </div>
 
-        <section id="sources" className={styles.section}>
-          <h2 className={styles.sectionTitle}>Reads the tools you already use</h2>
+        <Section id="sources" title="Reads the tools you already use">
           <ul className={styles.sources}>
             {BUILT.map((src) => (
               <li key={src.id}>
@@ -140,120 +164,109 @@ export default async function Home() {
                 <span>
                   <span className={styles.sourceName}>{src.name}</span>
                   <code>
-                    {READS[src.id]!.map((r, i, all) =>
-                      i < all.length - 1 ? (
-                        <Fragment key={r}>
-                          <span>{r} ·</span>{" "}
-                        </Fragment>
-                      ) : (
-                        <span key={r}>{r}</span>
-                      ),
-                    )}
+                    <Dotted parts={READS[src.id]!} />
                   </code>
                 </span>
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
 
-        <section id="how" className={styles.section}>
-          <h2 className={styles.sectionTitle}>Running in three steps</h2>
+        <Section id="how" title="Running in three steps">
           <HowItWorks
             org={model.ws.organization.name}
             tenant={model.ws.organization.tenant}
             people={model.ws.people.map((p) => p.name)}
             sources={connect.sources.map((src) => ({ id: src.id, name: SOURCES.find((x) => x.id === src.id)!.name, status: src.status }))}
           />
-        </section>
+        </Section>
 
-        <section id="agents" className={`${styles.section} ${styles.split}`}>
-          <div className={styles.splitText}>
-            <h2 className={styles.sectionTitle}>Works in your agent</h2>
-            <p className={styles.sectionLede}>
+        <Section
+          id="agents"
+          title="Works in your agent"
+          lede={
+            <>
               Ember&apos;s MCP server gives Claude Code, Codex and Cursor two read-only tools, <code>search</code> and{" "}
               <code>get_record</code>, over everything Ember has ingested.
-            </p>
-          </div>
+            </>
+          }
+        >
           <AgentTabs question={QUESTION} hits={hits} />
-        </section>
+        </Section>
 
-        <section id="features" className={styles.section}>
-          <h2 className={styles.sectionTitle}>Context your agent can actually use</h2>
+        <Section id="features" title="Context your agent can actually use">
           <FeatureGrid data={features} hit={hits[0]} />
-        </section>
+        </Section>
 
-        <section id="drift" className={`${styles.section} ${styles.split}`}>
-          <div className={styles.splitText}>
-            <h2 className={styles.sectionTitle}>Catches the drift</h2>
-            <p className={styles.sectionLede}>
+        <Section
+          id="drift"
+          title="Catches the drift"
+          lede={
+            <>
               Slack says CHK-131 is done and the pull request merged, but Jira still says In Development. Ember links the
               three records and raises the flag, with a one-click fix.
-            </p>
-          </div>
+            </>
+          }
+        >
           <div className={styles.driftStage}>
             <DriftStory drift={driftStory()} />
           </div>
-        </section>
+        </Section>
 
         <div className={styles.frameWrap}>
-            {/* The dashboard, drawn from the preview workspace. Decorative here: the real one is behind sign-in. */}
-            <div className={styles.frame} aria-hidden="true">
-              <div className={styles.frameBar}>
-                <EmberMark size={14} />
-                <span>{model.ws.organization.name}</span>
-                <code>/dashboard</code>
+          {/* The dashboard, drawn from the preview workspace. Decorative here: the real one is behind sign-in. */}
+          <div className={styles.frame} aria-hidden="true">
+            <div className={styles.frameBar}>
+              <EmberMark size={14} />
+              <span>{model.ws.organization.name}</span>
+              <code>/dashboard</code>
+            </div>
+            <div className={styles.frameBody}>
+              <div className={styles.frameSide}>
+                {[DashboardIcon, GraphIcon, SettingsIcon].map((Icon, i) => (
+                  <span key={i} className={styles.frameNav} data-active={i === 0 || undefined}>
+                    <Icon /> {["Dashboard", "Knowledge graph", "Settings"][i]}
+                  </span>
+                ))}
+                <span className={styles.frameSources}>
+                  {summaries.map((src) => (
+                    <span key={src.id}>
+                      <SourceLogo source={src.id} size={13} />
+                      {SOURCES.find((x) => x.id === src.id)!.name}
+                    </span>
+                  ))}
+                </span>
               </div>
-              <div className={styles.frameBody}>
-                <div className={styles.frameSide}>
-                  <span className={styles.frameNav} data-active="true">
-                    <DashboardIcon /> Dashboard
-                  </span>
-                  <span className={styles.frameNav}>
-                    <GraphIcon /> Knowledge graph
-                  </span>
-                  <span className={styles.frameNav}>
-                    <SettingsIcon /> Settings
-                  </span>
-                  <span className={styles.frameSources}>
-                    {summaries.map((src) => (
-                      <span key={src.id}>
-                        <SourceLogo source={src.id} size={13} />
-                        {SOURCES.find((x) => x.id === src.id)!.name}
-                      </span>
-                    ))}
-                  </span>
+              <div className={styles.frameMain}>
+                <div className={styles.frameFigures}>
+                  {figures.map((f) => (
+                    <span key={f.label} data-hot={f.hot}>
+                      <span>{f.label}</span>
+                      <b>{f.value}</b>
+                    </span>
+                  ))}
                 </div>
-                <div className={styles.frameMain}>
-                  <div className={styles.frameFigures}>
-                    {figures.map((f) => (
-                      <span key={f.label} data-hot={f.hot}>
-                        <span>{f.label}</span>
-                        <b>{f.value}</b>
-                      </span>
-                    ))}
-                  </div>
-                  <ol className={styles.frameList}>
-                    {insights.slice(0, 6).map((i) => (
-                      <li key={i.id} data-severity={i.severity}>
-                        <span className={styles.frameKind}>{INSIGHT_KINDS[i.kind].label}</span>
-                        <span className={styles.frameTitle}>{i.title}</span>
-                        <code className={styles.frameKeys}>
-                          {i.evidence
-                            .slice(0, 2)
-                            .map((e) => e.label)
-                            .join("  ")}
-                        </code>
-                        <code className={styles.frameTime}>{ago(i.at, now)}</code>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+                <ol className={styles.frameList}>
+                  {insights.slice(0, 6).map((i) => (
+                    <li key={i.id} data-severity={i.severity}>
+                      <span className={styles.frameKind}>{INSIGHT_KINDS[i.kind].label}</span>
+                      <span className={styles.frameTitle}>{i.title}</span>
+                      <code className={styles.frameKeys}>
+                        {i.evidence
+                          .slice(0, 2)
+                          .map((e) => e.label)
+                          .join("  ")}
+                      </code>
+                      <code className={styles.frameTime}>{ago(i.at, now)}</code>
+                    </li>
+                  ))}
+                </ol>
               </div>
             </div>
+          </div>
         </div>
 
-        <section id="graph" className={styles.section}>
-          <h2 className={styles.sectionTitle}>One graph under all of it</h2>
+        <Section id="graph" title="One graph under all of it">
           <div className={styles.graphRow}>
             <div className={styles.graphPanel}>
               <div className={styles.graphBar}>
@@ -281,22 +294,19 @@ export default async function Home() {
               </ol>
             </div>
           </div>
-        </section>
+        </Section>
 
-        <section id="architecture" className={styles.section}>
-          <h2 className={styles.sectionTitle}>From webhook to agent</h2>
+        <Section id="architecture" title="From webhook to agent">
           <Architecture />
-        </section>
+        </Section>
 
-        <section className={styles.section}>
-          <h2 className={styles.sectionTitle}>What changes</h2>
+        <Section title="What changes">
           <BeforeAfter />
-        </section>
+        </Section>
 
-        <section id="faq" className={styles.section}>
-          <h2 className={styles.sectionTitle}>Questions</h2>
+        <Section id="faq" title="Questions">
           <Faq />
-        </section>
+        </Section>
       </main>
 
       <section className={styles.closing}>
@@ -307,14 +317,7 @@ export default async function Home() {
         <div className={styles.closingBody}>
           <h2 className={styles.closingTitle}>Give your agent the why.</h2>
           <p>Try it on the preview workspace. Nothing to connect yet.</p>
-          <div className={styles.cta}>
-            <Link className="btn btn-primary btn-lg" href="/signup">
-              Create an account
-            </Link>
-            <Link className="btn btn-secondary btn-lg" href="/login">
-              Log in
-            </Link>
-          </div>
+          <Cta />
         </div>
       </section>
 

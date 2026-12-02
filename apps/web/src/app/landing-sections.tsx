@@ -9,6 +9,7 @@ import { ClaudeLogo, CodexLogo, CursorLogo, GitHubLogo, GitLabLogo, JiraLogo, Sl
 import type { AgentAsk, FeatureData } from "../components/story/data.ts";
 import { elbow } from "../components/story/elbow.ts";
 import { PauseOffscreen } from "../components/story/in-view.tsx";
+import { Snippet } from "../components/story/text.tsx";
 import type { SourceId } from "../lib/sources.ts";
 import styles from "./landing.module.css";
 
@@ -17,11 +18,6 @@ const AGENT = {
   claude: { name: "Claude Code", Logo: ClaudeLogo },
   codex: { name: "Codex", Logo: CodexLogo },
 } as const;
-
-/** Bold the **matches** in an MCP search snippet. */
-function Snippet({ text }: { text: string }) {
-  return <>{text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}</>;
-}
 
 /** Three agents answering a teammate's "why" question with Ember's MCP `search`. */
 export function AgentStack({ asks }: { asks: AgentAsk[] }) {
@@ -63,6 +59,17 @@ export function AgentStack({ asks }: { asks: AgentAsk[] }) {
 
 const STATUS_LABEL = { linked: "Preview data", "no preview data": "No preview data" } as const;
 
+function Step({ n, title, text, children }: { n: number; title: string; text: string; children: ReactNode }) {
+  return (
+    <li className={styles.step}>
+      <code className={styles.stepNum}>{n}</code>
+      <h3>{title}</h3>
+      <p>{text}</p>
+      {children}
+    </li>
+  );
+}
+
 /** Sign up, pick sources, connect an agent: the real steps, each with its artifact. */
 export function HowItWorks({
   org,
@@ -77,10 +84,7 @@ export function HowItWorks({
 }) {
   return (
     <ol className={styles.steps}>
-      <li className={styles.step}>
-        <code className={styles.stepNum}>1</code>
-        <h3>Create an account</h3>
-        <p>Email and password. Until your sources connect, you explore a preview workspace.</p>
+      <Step n={1} title="Create an account" text="Email and password. Until your sources connect, you explore a preview workspace.">
         <div className={styles.artifact}>
           <div className={styles.workspace}>
             <EmberMark size={20} />
@@ -94,11 +98,8 @@ export function HowItWorks({
             <span>{people.length} people</span>
           </div>
         </div>
-      </li>
-      <li className={styles.step}>
-        <code className={styles.stepNum}>2</code>
-        <h3>Pick your sources</h3>
-        <p>Choose the tools your team works in. The dashboard and graph read only those.</p>
+      </Step>
+      <Step n={2} title="Pick your sources" text="Choose the tools your team works in. The dashboard and graph read only those.">
         <ul className={`${styles.artifact} ${styles.integrations}`}>
           {sources.map((s) => (
             <li key={s.id} data-status={s.status}>
@@ -108,11 +109,8 @@ export function HowItWorks({
             </li>
           ))}
         </ul>
-      </li>
-      <li className={styles.step}>
-        <code className={styles.stepNum}>3</code>
-        <h3>Connect your agent</h3>
-        <p>Add Ember&apos;s MCP server to Claude Code or Codex. It runs on stdio and only reads.</p>
+      </Step>
+      <Step n={3} title="Connect your agent" text="Add Ember's MCP server to Claude Code or Codex. It runs on stdio and only reads.">
         <pre className={`${styles.artifact} ${styles.term}`}>
           <code>
             <span className={styles.prompt}>$</span> claude mcp add ember \{"\n"}
@@ -123,7 +121,7 @@ export function HowItWorks({
             {"    "}-- python -m ember_mcp
           </code>
         </pre>
-      </li>
+      </Step>
     </ol>
   );
 }
@@ -244,11 +242,7 @@ const ARCH_SOURCES = [
   { name: "Jira", Logo: JiraLogo },
   { name: "Slack", Logo: SlackLogo },
 ];
-const ARCH_AGENTS = [
-  { name: "Claude Code", Logo: ClaudeLogo },
-  { name: "Codex", Logo: CodexLogo },
-  { name: "Cursor", Logo: CursorLogo },
-];
+const ARCH_AGENTS = [AGENT.claude, AGENT.codex, AGENT.cursor];
 // The pipeline, from docs/ingestion/architecture.md, services/ and apps/mcp.
 const ARCH_STAGES = [
   { title: "Intake", detail: "POST /webhook", x: 168, w: 148 },
@@ -263,6 +257,24 @@ const AGENT_X = 960;
 function stack(n: number) {
   const top = ARCH.mid - (n * ARCH.side + (n - 1) * ARCH.gap) / 2;
   return Array.from({ length: n }, (_, i) => top + i * (ARCH.side + ARCH.gap) + ARCH.side / 2);
+}
+
+/** One side of the figure: boxes with a logo and a name. */
+function ArchSide({ boxes, x, w }: { boxes: Array<{ name: string; Logo: typeof GitHubLogo }>; x: number; w: number }) {
+  return stack(boxes.length).map((y, i) => {
+    const { name, Logo } = boxes[i];
+    return (
+      <g key={name} transform={`translate(${x} ${y - ARCH.side / 2})`}>
+        <rect className={styles.archBox} x={0.5} y={0.5} width={w - 1} height={ARCH.side - 1} rx={8} />
+        <g transform={`translate(14 ${ARCH.side / 2 - 8})`}>
+          <Logo size={16} />
+        </g>
+        <text className={styles.archName} x={40} y={ARCH.side / 2 + 4.5}>
+          {name}
+        </text>
+      </g>
+    );
+  });
 }
 
 /** Sources → intake → enrich → Postgres + embeddings → MCP → agents, as one SVG. */
@@ -304,17 +316,7 @@ export function Architecture() {
             <stop offset="1" className={styles.archTo} />
           </linearGradient>
         </defs>
-        {ARCH_SOURCES.map(({ name, Logo }, i) => (
-          <g key={name} transform={`translate(0 ${src[i] - ARCH.side / 2})`}>
-            <rect className={styles.archBox} x={0.5} y={0.5} width={SOURCE_W - 1} height={ARCH.side - 1} rx={8} />
-            <g transform={`translate(14 ${ARCH.side / 2 - 8})`}>
-              <Logo size={16} />
-            </g>
-            <text className={styles.archName} x={40} y={ARCH.side / 2 + 4.5}>
-              {name}
-            </text>
-          </g>
-        ))}
+        <ArchSide boxes={ARCH_SOURCES} x={0} w={SOURCE_W} />
         {ARCH_STAGES.map((s) => (
           <g key={s.title} transform={`translate(${s.x} ${ARCH.mid - ARCH.stage / 2})`}>
             <rect className={styles.archBox} data-hot={s.hot} x={0.5} y={0.5} width={s.w - 1} height={ARCH.stage - 1} rx={8} />
@@ -326,17 +328,7 @@ export function Architecture() {
             </text>
           </g>
         ))}
-        {ARCH_AGENTS.map(({ name, Logo }, i) => (
-          <g key={name} transform={`translate(${AGENT_X} ${agt[i] - ARCH.side / 2})`}>
-            <rect className={styles.archBox} x={0.5} y={0.5} width={ARCH.w - AGENT_X - 1} height={ARCH.side - 1} rx={8} />
-            <g transform={`translate(14 ${ARCH.side / 2 - 8})`}>
-              <Logo size={16} />
-            </g>
-            <text className={styles.archName} x={40} y={ARCH.side / 2 + 4.5}>
-              {name}
-            </text>
-          </g>
-        ))}
+        <ArchSide boxes={ARCH_AGENTS} x={AGENT_X} w={ARCH.w - AGENT_X} />
         {legs.map((l, i) => (
           <g key={i} style={{ ["--step" as string]: l.step }}>
             <path className={styles.archLink} d={l.d} pathLength={1} />
