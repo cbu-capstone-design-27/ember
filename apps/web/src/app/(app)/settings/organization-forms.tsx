@@ -9,7 +9,9 @@ import { useState, type FormEvent } from "react";
 import { authClient } from "../../../lib/auth-client.ts";
 import { authErrorMessage } from "../../../lib/auth-errors.ts";
 import { tenantProblem, TENANT_MAX_LENGTH } from "../../../lib/tenant.ts";
+import { ListRow } from "./section.tsx";
 import { linkOrganizationTenant } from "./actions.ts";
+import { BusyButton, Field, FormError, StatusLine, type Status } from "../../../components/ui.tsx";
 import styles from "./settings.module.css";
 
 function inviteLink(id: string) {
@@ -63,8 +65,7 @@ export function InviteForm({ organizationId }: { organizationId: string }) {
   return (
     <form className={styles.form} onSubmit={onSubmit}>
       <div className={styles.inviteRow}>
-        <label className="field">
-          <span className="field-label">Email</span>
+        <Field label="Email">
           <input
             className="input"
             type="email"
@@ -74,49 +75,35 @@ export function InviteForm({ organizationId }: { organizationId: string }) {
             autoComplete="off"
             required
           />
-        </label>
-        <label className="field">
-          <span className="field-label">Role</span>
+        </Field>
+        <Field label="Role">
           <select className="input" value={role} onChange={(e) => setRole(e.target.value as "member" | "admin")}>
             <option value="member">Member</option>
             <option value="admin">Admin</option>
           </select>
-        </label>
+        </Field>
       </div>
-      {error && (
-        <p className="alert alert-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormError>{error}</FormError>
       {link && (
-        <label className="field" role="status">
-          <span className="field-label">Send this link to {link.email}</span>
+        <Field
+          label={`Send this link to ${link.email}`}
+          role="status"
+          hint={<>Ember doesn&apos;t email invites yet. The link works for a week, and only for {link.email}. It also shows up when they log in.</>}
+        >
           <input className="input" value={link.url} readOnly onFocus={(e) => e.target.select()} />
-          <span className="field-hint">
-            Ember doesn&apos;t email invites yet. The link works for a week, and only for {link.email}. It also shows up
-            when they log in.
-          </span>
-        </label>
+        </Field>
       )}
       <div className={styles.formActions}>
         <span className="field-hint">Admins can invite people too. Members can&apos;t.</span>
-        <button className="btn btn-primary" type="submit" disabled={busy || !email.trim()}>
-          {busy && <span className="spinner" aria-hidden="true" />}
+        <BusyButton busy={busy} className="btn btn-primary" type="submit" disabled={busy || !email.trim()}>
           Create invite
-        </button>
+        </BusyButton>
       </div>
     </form>
   );
 }
 
-export interface OpenInvitation {
-  id: string;
-  email: string;
-  role: string;
-  expires: string;
-}
-
-export function InvitationList({ invitations }: { invitations: OpenInvitation[] }) {
+export function InvitationList({ invitations }: { invitations: Array<{ id: string; email: string; role: string; expires: string }> }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -133,28 +120,17 @@ export function InvitationList({ invitations }: { invitations: OpenInvitation[] 
   if (invitations.length === 0) return <p className={styles.empty}>No open invites.</p>;
   return (
     <>
-      {error && (
-        <p className={`alert alert-error ${styles.listAlert}`} role="alert">
-          {error}
-        </p>
-      )}
+      <FormError className={styles.listAlert}>{error}</FormError>
       <ul className={styles.list} role="list">
         {invitations.map((invite) => (
-          <li key={invite.id} className={styles.listRow}>
-            <div className={styles.listText}>
-              <b>{invite.email}</b>
-              <span>
-                {invite.role} · expires {invite.expires}
-              </span>
-            </div>
+          <ListRow key={invite.id} title={invite.email} detail={<>{invite.role} · expires {invite.expires}</>}>
             <div className={styles.listActions}>
               <CopyLinkButton invitationId={invite.id} />
-              <button type="button" className="btn btn-ghost btn-sm" disabled={busy !== null} onClick={() => revoke(invite.id)}>
-                {busy === invite.id && <span className="spinner" aria-hidden="true" />}
+              <BusyButton busy={busy === invite.id} type="button" className="btn btn-ghost btn-sm" disabled={busy !== null} onClick={() => revoke(invite.id)}>
                 Revoke
-              </button>
+              </BusyButton>
             </div>
-          </li>
+          </ListRow>
         ))}
       </ul>
     </>
@@ -165,7 +141,7 @@ export function TenantLinkForm({ organizationId, tenant }: { organizationId: str
   const router = useRouter();
   const [value, setValue] = useState(tenant);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ kind: "error" | "success"; text: string } | null>(null);
+  const [status, setStatus] = useState<Status>(null);
   const problem = value ? tenantProblem(value) : null;
 
   async function onSubmit(event: FormEvent) {
@@ -181,8 +157,12 @@ export function TenantLinkForm({ organizationId, tenant }: { organizationId: str
 
   return (
     <form className={styles.form} onSubmit={onSubmit}>
-      <label className="field">
-        <span className="field-label">Tenant</span>
+      <Field
+        label="Tenant"
+        hintId="tenant-hint"
+        hint={problem ??
+            "Which data this organization sees, such as ember-development. Each tenant belongs to one organization. Only Ember admins see this."}
+      >
         <input
           className="input"
           value={value}
@@ -193,21 +173,12 @@ export function TenantLinkForm({ organizationId, tenant }: { organizationId: str
           aria-invalid={problem ? true : undefined}
           aria-describedby="tenant-hint"
         />
-        <span id="tenant-hint" className="field-hint">
-          {problem ??
-            "Which data this organization sees, such as ember-development. Each tenant belongs to one organization. Only Ember admins see this."}
-        </span>
-      </label>
-      {status && (
-        <p className={`alert ${status.kind === "error" ? "alert-error" : "alert-success"}`} role={status.kind === "error" ? "alert" : "status"}>
-          {status.text}
-        </p>
-      )}
+      </Field>
+      <StatusLine status={status} />
       <div className={styles.formActions}>
-        <button className="btn btn-primary" type="submit" disabled={busy || !value || value === tenant || problem !== null}>
-          {busy && <span className="spinner" aria-hidden="true" />}
+        <BusyButton busy={busy} className="btn btn-primary" type="submit" disabled={busy || !value || value === tenant || problem !== null}>
           Link tenant
-        </button>
+        </BusyButton>
       </div>
     </form>
   );

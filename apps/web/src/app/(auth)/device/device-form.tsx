@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertIcon } from "../../../components/icons.tsx";
 import { authClient } from "../../../lib/auth-client.ts";
+import { BusyButton, Field, FormError } from "../../../components/ui.tsx";
 import styles from "../auth.module.css";
 import { decide } from "./actions.ts";
 
@@ -63,10 +63,9 @@ export function DeviceCodeForm() {
 function CodeInput() {
   return (
     <form className={styles.form} method="get" action="/device">
-      <label className="field">
-        <span className="field-label">Code</span>
+      <Field label="Code">
         <input className={`input ${styles.codeInput}`} name="user_code" placeholder="ABCD-EFGH" autoComplete="off" autoCapitalize="characters" spellCheck={false} required autoFocus />
-      </label>
+      </Field>
       <button type="submit" className="btn btn-primary btn-lg btn-block">
         Continue
       </button>
@@ -116,16 +115,10 @@ export function DeviceApproval({ userCode, code, email, here }: { userCode: stri
         {code}
       </p>
       <div className={styles.form}>
-        {error && (
-          <p className="alert alert-error" role="alert">
-            <AlertIcon />
-            <span>{error}</span>
-          </p>
-        )}
-        <button type="button" className="btn btn-primary btn-lg btn-block" disabled={busy !== null} onClick={() => onDecide("approve")}>
-          {busy === "approve" && <span className="spinner" aria-hidden="true" />}
+        <FormError icon>{error}</FormError>
+        <BusyButton busy={busy === "approve"} type="button" className="btn btn-primary btn-lg btn-block" disabled={busy !== null} onClick={() => onDecide("approve")}>
           {busy === "approve" ? "Approving…" : "Approve"}
-        </button>
+        </BusyButton>
         <button type="button" className="btn btn-secondary btn-lg btn-block" disabled={busy !== null} onClick={() => onDecide("deny")}>
           {busy === "deny" ? "Denying…" : "Deny"}
         </button>

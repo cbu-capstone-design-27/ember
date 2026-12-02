@@ -17,6 +17,7 @@ import { requireOrganization } from "../../../lib/session.ts";
 import { DisconnectForm } from "./connection-forms.tsx";
 import { PasswordForm, PreviewDataForm, ProfileForm } from "./forms.tsx";
 import { InvitationList, InviteForm, TenantLinkForm } from "./organization-forms.tsx";
+import { ListRow, Section, SettingsPage } from "./section.tsx";
 import styles from "./settings.module.css";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -179,7 +180,7 @@ function ConnectRow(props: { source: SourceId; ready: boolean; needs: string | n
     return (
       <div className={styles.connectActions}>
         <span className="field-hint">
-          Connecting {name} needs {props.needs ?? "the Postgres database ingestion uses"}.
+          {`Connecting ${name} needs ${props.needs ?? "the Postgres database ingestion uses"}.`}
         </span>
       </div>
     );
@@ -189,13 +190,13 @@ function ConnectRow(props: { source: SourceId; ready: boolean; needs: string | n
       <span className="field-hint">{props.hint}</span>
       {props.children}
       <a className="btn btn-primary" href={`/connect/${props.source}`}>
-        Connect {name}
+        {`Connect ${name}`}
       </a>
     </div>
   );
 }
 
-export default async function SettingsPage({
+export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<SettingsParams>;
@@ -219,50 +220,29 @@ export default async function SettingsPage({
   const gitlabReady = pool !== null && gitlabConnectConfig() !== null && keyRing("api") !== null && keyRing("webhook") !== null;
   const memberNames = new Map(members.map((m) => [m.user.id, m.user.name]));
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <h1>Settings</h1>
-      </header>
+    <SettingsPage title="Settings">
 
-      <section className={styles.section} aria-labelledby="profile">
-        <div className={styles.aside}>
-          <h2 id="profile">Profile</h2>
-        </div>
+      <Section id="profile" title="Profile">
         <ProfileForm name={user.name} email={user.email} memberSince={DATE.format(user.createdAt)} />
-      </section>
+      </Section>
 
-      <section id="organization" className={styles.section} aria-labelledby="organization-title">
-        <div className={styles.aside}>
-          <h2 id="organization-title">Organization</h2>
-        </div>
+      <Section id="organization-title" anchor="organization" title="Organization">
         <dl className={styles.facts}>
-          <div>
-            <dt>Name</dt>
-            <dd>{org.name}</dd>
-          </div>
-          <div>
-            <dt>Slug</dt>
-            <dd>
-              <code>{org.slug}</code>
-            </dd>
-          </div>
-          <div>
-            <dt>Tenant</dt>
-            <dd>
-              <code>{org.tenant}</code>
-            </dd>
-          </div>
-          <div>
-            <dt>Your role</dt>
-            <dd>{org.role}</dd>
-          </div>
+          {[
+            ["Name", org.name],
+            ["Slug", <code key="slug">{org.slug}</code>],
+            ["Tenant", <code key="tenant">{org.tenant}</code>],
+            ["Your role", org.role],
+          ].map(([label, value]) => (
+            <div key={label as string}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
         </dl>
-      </section>
+      </Section>
 
-      <section id="connections" className={styles.section} aria-labelledby="connections-title">
-        <div className={styles.aside}>
-          <h2 id="connections-title">Connections</h2>
-        </div>
+      <Section id="connections-title" anchor="connections" title="Connections">
         {notice && (
           <p className={`alert ${notice.error ? "alert-error" : ""} ${styles.notice}`} role={notice.error ? "alert" : "status"}>
             {notice.text}
@@ -279,16 +259,18 @@ export default async function SettingsPage({
         {connections.length > 0 ? (
           <ul className={styles.list} role="list">
             {connections.map((c) => (
-              <li key={`${c.source}:${c.accountId}`} className={styles.listRow}>
-                <div className={styles.listText}>
-                  <b>{connectionName(c)}</b>
-                  <span>
+              <ListRow
+                key={`${c.source}:${c.accountId}`}
+                title={connectionName(c)}
+                detail={
+                  <>
                     {sourceName(c.source)}
                     {c.source === "github" ? ` · installation ${c.accountId}` : c.label && c.label !== c.accountId ? ` · ${c.accountId}` : ""} · connected{" "}
                     {SHORT_DATE.format(c.addedAt)} by {connectedByName(c, memberNames)}
                     {c.disconnectedAt && ` · disconnected ${SHORT_DATE.format(c.disconnectedAt)}`}
-                  </span>
-                </div>
+                  </>
+                }
+              >
                 <div className={styles.listActions}>
                   {c.disconnectedAt ? <span className="badge badge-danger">disconnected</span> : <span className="badge">connected</span>}
                   {canConnect && !c.disconnectedAt && c.source === "gitlab" && gitlabReady && (
@@ -300,7 +282,7 @@ export default async function SettingsPage({
                     <DisconnectForm organizationId={org.id} source={c.source} accountId={c.accountId} name={connectionName(c)} />
                   )}
                 </div>
-              </li>
+              </ListRow>
             ))}
           </ul>
         ) : (
@@ -345,77 +327,52 @@ export default async function SettingsPage({
             />
           </>
         )}
-      </section>
+      </Section>
 
-      <section className={styles.section} aria-labelledby="members">
-        <div className={styles.aside}>
-          <h2 id="members">Members</h2>
-        </div>
+      <Section id="members" title="Members">
         <ul className={styles.list} role="list">
           {members.map((member) => (
-            <li key={member.id} className={styles.listRow}>
-              <div className={styles.listText}>
-                <b>{member.user.name}</b>
-                <span>{member.user.email}</span>
-              </div>
+            <ListRow key={member.id} title={member.user.name} detail={member.user.email}>
               <span className="badge">{member.role}</span>
-            </li>
+            </ListRow>
           ))}
         </ul>
-      </section>
+      </Section>
 
       {inviter && (
-        <section className={styles.section} aria-labelledby="invite">
-          <div className={styles.aside}>
-            <h2 id="invite">Invite people</h2>
-          </div>
+        <Section id="invite" title="Invite people">
           <InviteForm organizationId={org.id} />
           <InvitationList
             invitations={invitations.map((i) => ({ id: i.id, email: i.email, role: i.role, expires: SHORT_DATE.format(i.expiresAt) }))}
           />
-        </section>
+        </Section>
       )}
 
       {isEmberAdmin(user.email) && !org.personal && (
-        <section className={styles.section} aria-labelledby="tenant">
-          <div className={styles.aside}>
-            <h2 id="tenant">Linked tenant</h2>
-          </div>
+        <Section id="tenant" title="Linked tenant">
           <TenantLinkForm organizationId={org.id} tenant={org.tenant} />
-        </section>
+        </Section>
       )}
 
-      <section className={styles.section} aria-labelledby="sources">
-        <div className={styles.aside}>
-          <h2 id="sources">Sources</h2>
-        </div>
+      <Section id="sources" title="Sources">
         <div className={styles.sources}>
           <SourcesForm initial={user.sources} mode="settings" />
         </div>
-      </section>
+      </Section>
 
-      <section id="preview-data" className={styles.section} aria-labelledby="preview">
-        <div className={styles.aside}>
-          <h2 id="preview">Preview data</h2>
-        </div>
+      <Section id="preview" anchor="preview-data" title="Preview data">
         <PreviewDataForm />
-      </section>
+      </Section>
 
-      <section className={styles.section} aria-labelledby="security">
-        <div className={styles.aside}>
-          <h2 id="security">Password</h2>
-        </div>
+      <Section id="security" title="Password">
         <PasswordForm />
-      </section>
+      </Section>
 
-      <section className={styles.section} aria-labelledby="session">
-        <div className={styles.aside}>
-          <h2 id="session">Session</h2>
-        </div>
+      <Section id="session" title="Session">
         <div className={styles.inline}>
           <SignOutButton className="btn btn-secondary" />
         </div>
-      </section>
-    </div>
+      </Section>
+    </SettingsPage>
   );
 }

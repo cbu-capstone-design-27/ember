@@ -11,6 +11,7 @@ import { gitlabConnectConfig, signingTokenCount, SOURCE, WEBHOOK_TRIGGERS } from
 import { canConnectSources } from "../../../../lib/organizations.ts";
 import { requireOrganization } from "../../../../lib/session.ts";
 import { ingestionPool, keyRing } from "../../../connect/server.ts";
+import { Section, SettingsPage } from "../../settings/section.tsx";
 import styles from "../../settings/settings.module.css";
 import { ConnectGitLabForm, WebhookSteps } from "./form.tsx";
 
@@ -53,16 +54,10 @@ export default async function ConnectGitLabPage({ searchParams }: { searchParams
   }
 
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <h1>Connect GitLab</h1>
-      </header>
-      <section className={styles.section} aria-labelledby="gitlab">
-        <div className={styles.aside}>
-          <h2 id="gitlab">{typeof account === "string" ? "Add a webhook" : "Group"}</h2>
-        </div>
+    <SettingsPage title="Connect GitLab">
+      <Section id="gitlab" title={typeof account === "string" ? "Add a webhook" : "Group"}>
         {body}
-      </section>
-    </div>
+      </Section>
+    </SettingsPage>
   );
 }

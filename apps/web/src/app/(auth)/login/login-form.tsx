@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { AlertIcon } from "../../../components/icons.tsx";
 import { PasswordInput } from "../../../components/password-input.tsx";
 import { authClient } from "../../../lib/auth-client.ts";
 import { authErrorMessage } from "../../../lib/auth-errors.ts";
+import { BusyButton, Field, FormError } from "../../../components/ui.tsx";
 import styles from "../auth.module.css";
 
 export function LoginForm({ next, signupHref }: { next: string; signupHref: string }) {
@@ -38,24 +38,16 @@ export function LoginForm({ next, signupHref }: { next: string; signupHref: stri
         <h1>Welcome back</h1>
       </div>
       <form className={styles.form} onSubmit={onSubmit}>
-        <label className="field">
-          <span className="field-label">Email</span>
+        <Field label="Email">
           <input className="input" name="email" type="email" autoComplete="email" placeholder="you@company.com" required autoFocus />
-        </label>
-        <label className="field">
-          <span className="field-label">Password</span>
+        </Field>
+        <Field label="Password">
           <PasswordInput name="password" autoComplete="current-password" required />
-        </label>
-        {error && (
-          <p className="alert alert-error" role="alert">
-            <AlertIcon />
-            <span>{error}</span>
-          </p>
-        )}
-        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
-          {busy && <span className="spinner" aria-hidden="true" />}
+        </Field>
+        <FormError icon>{error}</FormError>
+        <BusyButton busy={busy} type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
           {busy ? "Logging in…" : "Log in"}
-        </button>
+        </BusyButton>
       </form>
       <p className={styles.switch}>
         New to Ember?{" "}

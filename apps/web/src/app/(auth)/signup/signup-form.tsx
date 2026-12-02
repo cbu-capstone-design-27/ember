@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { AlertIcon } from "../../../components/icons.tsx";
 import { PasswordInput, passwordScore, SCORE_COLORS, SCORE_LABELS } from "../../../components/password-input.tsx";
 import { authClient } from "../../../lib/auth-client.ts";
 import { authErrorMessage } from "../../../lib/auth-errors.ts";
+import { BusyButton, Field, FormError } from "../../../components/ui.tsx";
 import styles from "../auth.module.css";
 import { Steps } from "../steps.tsx";
 
@@ -53,14 +53,12 @@ export function SignupForm({ next, loginHref }: { next: string; loginHref: strin
         {!onboardingNext && <p>Then you&apos;ll go back to where you left off.</p>}
       </div>
       <form className={styles.form} onSubmit={onSubmit}>
-        <label className="field">
-          <span className="field-label">Full name</span>
+        <Field label="Full name">
           <input className="input" name="name" autoComplete="name" placeholder="Ada Lovelace" required autoFocus maxLength={120} />
-        </label>
-        <label className="field">
-          <span className="field-label">Work email</span>
+        </Field>
+        <Field label="Work email">
           <input className="input" name="email" type="email" autoComplete="email" placeholder="you@company.com" required />
-        </label>
+        </Field>
         <div className="field">
           <label className="field-label" htmlFor="password">
             Password
@@ -86,22 +84,18 @@ export function SignupForm({ next, loginHref }: { next: string; loginHref: strin
           </span>
         </div>
         {error && (
-          <p className="alert alert-error" role="alert">
-            <AlertIcon />
-            <span>
-              {error.text}{" "}
+          <FormError icon>
+            {error.text}{" "}
               {error.exists && (
                 <Link className="link" href={loginHref}>
                   Log in instead
                 </Link>
               )}
-            </span>
-          </p>
+          </FormError>
         )}
-        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
-          {busy && <span className="spinner" aria-hidden="true" />}
+        <BusyButton busy={busy} type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
           {busy ? "Creating your account…" : "Continue"}
-        </button>
+        </BusyButton>
       </form>
       <p className={styles.switch}>
         Already have an account?{" "}

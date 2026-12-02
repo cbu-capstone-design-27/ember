@@ -6,18 +6,8 @@ import { PasswordInput } from "../../../components/password-input.tsx";
 import { usePreview } from "../../../components/preview/store.tsx";
 import { authClient } from "../../../lib/auth-client.ts";
 import { authErrorMessage } from "../../../lib/auth-errors.ts";
+import { BusyButton, Field, StatusLine, type Status } from "../../../components/ui.tsx";
 import styles from "./settings.module.css";
-
-type Status = { kind: "error" | "success"; text: string } | null;
-
-function StatusLine({ status }: { status: Status }) {
-  if (!status) return null;
-  return (
-    <p className={`alert ${status.kind === "error" ? "alert-error" : "alert-success"}`} role={status.kind === "error" ? "alert" : "status"}>
-      {status.text}
-    </p>
-  );
-}
 
 export function ProfileForm({ name, email, memberSince }: { name: string; email: string; memberSince: string }) {
   const router = useRouter();
@@ -38,23 +28,17 @@ export function ProfileForm({ name, email, memberSince }: { name: string; email:
 
   return (
     <form className={styles.form} onSubmit={onSubmit}>
-      <label className="field">
-        <span className="field-label">Full name</span>
+      <Field label="Full name">
         <input className="input" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="name" required maxLength={120} />
-      </label>
-      <label className="field">
-        <span className="field-label">Email</span>
+      </Field>
+      <Field label="Email" hintId="email-hint" hint={`Your sign-in email. Member since ${memberSince}.`}>
         <input className="input" value={email} readOnly aria-describedby="email-hint" />
-        <span id="email-hint" className="field-hint">
-          Your sign-in email. Member since {memberSince}.
-        </span>
-      </label>
+      </Field>
       <StatusLine status={status} />
       <div className={styles.formActions}>
-        <button className="btn btn-primary" type="submit" disabled={busy || value.trim() === name || !value.trim()}>
-          {busy && <span className="spinner" aria-hidden="true" />}
+        <BusyButton busy={busy} className="btn btn-primary" type="submit" disabled={busy || value.trim() === name || !value.trim()}>
           Save profile
-        </button>
+        </BusyButton>
       </div>
     </form>
   );
@@ -88,27 +72,23 @@ export function PasswordForm() {
 
   return (
     <form className={styles.form} onSubmit={onSubmit}>
-      <label className="field">
-        <span className="field-label">Current password</span>
+      <Field label="Current password">
         <PasswordInput name="currentPassword" autoComplete="current-password" required />
-      </label>
+      </Field>
       <div className={styles.twoCol}>
-        <label className="field">
-          <span className="field-label">New password</span>
+        <Field label="New password">
           <PasswordInput name="newPassword" autoComplete="new-password" minLength={8} required />
-        </label>
-        <label className="field">
-          <span className="field-label">Confirm new password</span>
+        </Field>
+        <Field label="Confirm new password">
           <PasswordInput name="confirm" autoComplete="new-password" minLength={8} required />
-        </label>
+        </Field>
       </div>
       <StatusLine status={status} />
       <div className={styles.formActions}>
         <span className="field-hint">Changing it signs you out everywhere else.</span>
-        <button className="btn btn-secondary" type="submit" disabled={busy}>
-          {busy && <span className="spinner" aria-hidden="true" />}
+        <BusyButton busy={busy} className="btn btn-secondary" type="submit" disabled={busy}>
           Change password
-        </button>
+        </BusyButton>
       </div>
     </form>
   );

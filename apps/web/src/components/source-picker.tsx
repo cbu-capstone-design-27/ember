@@ -9,7 +9,8 @@ import { authClient } from "../lib/auth-client.ts";
 import { authErrorMessage } from "../lib/auth-errors.ts";
 import { SOURCES, SOURCE_IDS, type SourceId } from "../lib/sources.ts";
 import { SourceLogo } from "./brand.tsx";
-import { AlertIcon, ArrowRightIcon, CheckIcon } from "./icons.tsx";
+import { ArrowRightIcon, CheckIcon } from "./icons.tsx";
+import { BusyButton, FormError } from "./ui.tsx";
 import styles from "./source-picker.module.css";
 
 export function SourceGrid({ value, onChange }: { value: SourceId[]; onChange: (next: SourceId[]) => void }) {
@@ -85,12 +86,7 @@ export function SourcesForm({ initial, mode }: { initial: SourceId[]; mode: "onb
           setSaved(false);
         }}
       />
-      {error && (
-        <p className="alert alert-error" role="alert">
-          <AlertIcon />
-          <span>{error}</span>
-        </p>
-      )}
+      <FormError icon>{error}</FormError>
       <div className={styles.actions}>
         <p className={styles.count} aria-live="polite">
           {value.length === 0 ? "Pick at least one source." : `${value.length} of ${SOURCE_IDS.length} selected`}
@@ -103,13 +99,13 @@ export function SourcesForm({ initial, mode }: { initial: SourceId[]; mode: "onb
             <CheckIcon /> Saved
           </span>
         )}
-        <button
+        <BusyButton
+          busy={busy}
           type="button"
           className={`btn btn-primary ${mode === "onboarding" ? "btn-lg" : ""}`}
           disabled={busy || value.length === 0 || (mode === "settings" && !dirty)}
           onClick={save}
         >
-          {busy && <span className="spinner" aria-hidden="true" />}
           {mode === "onboarding" ? (
             <>
               Continue to your dashboard <ArrowRightIcon />
@@ -117,7 +113,7 @@ export function SourcesForm({ initial, mode }: { initial: SourceId[]; mode: "onb
           ) : (
             "Save sources"
           )}
-        </button>
+        </BusyButton>
       </div>
     </div>
   );
