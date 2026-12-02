@@ -63,12 +63,12 @@ struct TokenAnswer {
 }
 
 #[derive(Deserialize)]
-struct WhoAmI {
-    email: String,
+pub(crate) struct WhoAmI {
+    pub(crate) email: String,
     /// The user's organizations (EMBER-124). `None` from a web app older than them.
-    organizations: Option<Vec<Organization>>,
+    pub(crate) organizations: Option<Vec<Organization>>,
     /// The slug of the organization this session works in.
-    active: Option<String>,
+    pub(crate) active: Option<String>,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -215,6 +215,21 @@ pub async fn status() -> Result<(), Error> {
     Ok(())
 }
 
+/// The stored sign-in, for commands that call the web app as the user (`ember org`).
+pub(crate) struct Session {
+    pub url: String,
+    pub token: String,
+}
+
+/// The stored sign-in, or the "Not logged in" error when there is none.
+pub(crate) fn session() -> Result<Session, Error> {
+    let credentials = load()?.ok_or_else(not_logged_in)?;
+    Ok(Session {
+        url: credentials.url,
+        token: credentials.token,
+    })
+}
+
 /// Asks the web app who the stored token belongs to. `None` when nothing is stored; an error
 /// when the token was rejected or the web app couldn't be reached. `status` prints this, and the
 /// terminal UI shows it.
@@ -275,7 +290,7 @@ pub async fn logout() -> Result<(), Error> {
 }
 
 /// Asks the web app who owns `token`. A 401 means it expired or was revoked, so we are not logged in.
-async fn who_am_i(client: &Client, url: &str, token: &str) -> Result<WhoAmI, Error> {
+pub(crate) async fn who_am_i(client: &Client, url: &str, token: &str) -> Result<WhoAmI, Error> {
     let response = client
         .get(format!("{url}/api/whoami"))
         .bearer_auth(token)
@@ -420,7 +435,7 @@ fn remove_file() -> Result<(), Error> {
 
 // ---- small helpers ----
 
-fn client() -> Result<Client, Error> {
+pub(crate) fn client() -> Result<Client, Error> {
     Client::builder()
         .timeout(REQUEST_TIMEOUT)
         .user_agent(concat!("ember-cli/", env!("CARGO_PKG_VERSION")))
@@ -428,7 +443,7 @@ fn client() -> Result<Client, Error> {
         .map_err(|error| Error::Auth(format!("Cannot set up HTTP: {error}")))
 }
 
-fn not_logged_in() -> Error {
+pub(crate) fn not_logged_in() -> Error {
     Error::Auth(format!("Not logged in. {LOGIN_AGAIN}."))
 }
 
@@ -450,7 +465,7 @@ fn plain(text: &str) -> String {
 }
 
 /// A request that got no answer: refused, timed out, DNS failure. Names the innermost cause.
-fn unreachable(url: &str, error: &reqwest::Error) -> Error {
+pub(crate) fn unreachable(url: &str, error: &reqwest::Error) -> Error {
     let mut cause: &dyn std::error::Error = error;
     while let Some(next) = cause.source() {
         cause = next;

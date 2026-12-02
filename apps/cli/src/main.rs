@@ -3,6 +3,7 @@
 mod auth;
 mod db;
 mod init;
+mod org;
 mod status;
 mod tui;
 
@@ -40,6 +41,48 @@ enum Command {
         /// Show what would change, and write nothing
         #[arg(long)]
         dry_run: bool,
+    },
+    /// Create, join, leave and list your organizations
+    Org {
+        #[command(subcommand)]
+        command: OrgCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum OrgCommand {
+    /// List the organizations you are in
+    List {
+        /// Print JSON, for scripts and agents
+        #[arg(long)]
+        json: bool,
+    },
+    /// Create an organization and make it the active one
+    Create {
+        /// The organization's name, such as "Kestrel Labs"
+        name: String,
+        /// The tenant id its data is filed under; it can't change later [default: made from the name]
+        #[arg(long)]
+        slug: Option<String>,
+        /// Print JSON, for scripts and agents
+        #[arg(long)]
+        json: bool,
+    },
+    /// Join an organization from an invite
+    Join {
+        /// The invite link an owner copied from the web app, or its id
+        invite: String,
+        /// Print JSON, for scripts and agents
+        #[arg(long)]
+        json: bool,
+    },
+    /// Leave an organization
+    Leave {
+        /// The slug shown by `ember org list`
+        slug: String,
+        /// Print JSON, for scripts and agents
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -118,6 +161,12 @@ async fn main() -> ExitCode {
             AuthCommand::Logout => auth::logout().await,
         },
         Some(Command::Init { dry_run }) => init::run(dry_run).await,
+        Some(Command::Org { command }) => match command {
+            OrgCommand::List { json } => org::list(json).await,
+            OrgCommand::Create { name, slug, json } => org::create(name, slug, json).await,
+            OrgCommand::Join { invite, json } => org::join(invite, json).await,
+            OrgCommand::Leave { slug, json } => org::leave(slug, json).await,
+        },
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
