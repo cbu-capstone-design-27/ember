@@ -1,6 +1,6 @@
 # apps/cli
 
-`ember`, the Ember command-line interface. Epic EMBER-11; the scaffold and `ember status` are EMBER-82, `ember auth` is EMBER-87, the terminal UI is EMBER-120, `ember init` is EMBER-123. Written in Rust ([ADR 0007](../../docs/adr/0007-cli-in-rust.md)).
+`ember`, the Ember command-line interface. Epic EMBER-11; the scaffold and `ember status` are EMBER-82, `ember auth` is EMBER-87, the terminal UI is EMBER-120, `ember init` is EMBER-123, `ember org` is EMBER-161. Written in Rust ([ADR 0007](../../docs/adr/0007-cli-in-rust.md)).
 
 | Command | What it does |
 | --- | --- |
@@ -10,6 +10,7 @@
 | `ember auth status` | Who you're logged in as, and on which web app. |
 | `ember auth logout` | End the sign-in on the web app and delete the stored token. |
 | `ember init` | Point the project's coding agents at Ember: add an Ember section to `AGENTS.md`, and make `CLAUDE.md` import it. See [Set up a project](#set-up-a-project). |
+| `ember org list`, `create`, `join`, `leave` | Your organizations, the same ones as the web app's Organizations page. See [Organizations](#organizations). |
 
 ## Install
 
@@ -133,6 +134,31 @@ On Linux and macOS the file is created with mode `0600` and the directory with `
 | 0 | Done, or (`logout`) nothing to do |
 | 1 | Not logged in; sign-in denied, expired or already used; the token was rejected; the web app couldn't be reached or answered something unexpected. Every request gives up after 10 s. |
 | 2 | Configuration: the web app address isn't an http(s) URL, or there's no config directory. Also bad arguments. |
+
+## Organizations
+
+`ember org` manages your organizations through the web app you signed in to, so you have to run `ember auth login` first. Each organization owns one tenant, the id its data is filed under, as in the web app.
+
+| Command | What it does |
+| --- | --- |
+| `ember org list` | Your organizations: slug, name, your role and tenant. `*` marks the one this sign-in works in. |
+| `ember org create <name> [--slug <slug>]` | Creates an organization with you as owner, and makes it the active one. The slug defaults to one made from the name (`Kestrel Labs` becomes `kestrel-labs`). It becomes the tenant, so it can't change later. |
+| `ember org join <invite>` | Accepts an invite. Pass the link an owner or admin copied from the web app (`https://…/invite/<id>`), or just its id. Only the account with the invited email can accept it. |
+| `ember org leave <slug>` | Leaves the organization with that slug. Your personal workspace can't be left. |
+
+Each command takes `--json` and prints one JSON object instead of text, so an agent can read the result:
+
+```console
+$ ember org list --json
+{
+  "active": "kestrel-labs",
+  "organizations": [
+    { "active": true, "name": "Kestrel Labs", "role": "owner", "slug": "kestrel-labs", "tenant": "kestrel-labs" }
+  ]
+}
+```
+
+`create` and `join` answer `{"organization": {...}}` with the same fields. `leave` answers `{"left": {"name": ..., "slug": ...}}`. Errors still go to stderr as text, with the exit codes of [Sign in](#sign-in): 1 when the web app refuses (slug taken, invite used or for another email, not logged in), 2 for bad arguments.
 
 ## Set up a project
 
