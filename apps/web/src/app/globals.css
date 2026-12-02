@@ -65,7 +65,6 @@
   --control-lg: 2.75rem;
   --icon-xs: 0.75rem;
   --icon-sm: 0.875rem;
-  --icon-md: 1rem;
   --sidebar-width: 15rem;
   --topbar-height: 3.5rem; /* the shell's bar on narrow screens */
   --page-max: 76rem;
@@ -113,7 +112,6 @@
   --accent-text: #fb8a52;
   --accent-soft: rgba(249, 116, 50, 0.1);
   --accent-border: rgba(249, 116, 50, 0.32);
-  --on-accent: #09090b;
 
 
   /* Ontology node types (docs/graph-schema.md): small, muted identifying
@@ -172,7 +170,6 @@
     --accent-text: #ab400b;
     --accent-soft: rgba(226, 90, 22, 0.08);
     --accent-border: rgba(226, 90, 22, 0.3);
-    --on-accent: #ffffff;
 
     --node-workitem: #4f6a9c;
     --node-change: #4f7d5b;
@@ -435,13 +432,6 @@ code,
   color: var(--text);
 }
 
-.field-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
 .field-hint {
   font-size: var(--text-xs);
   color: var(--text-3);
@@ -515,15 +505,6 @@ code,
   color: var(--accent-text);
 }
 
-/* --- small parts -------------------------------------------------------- */
-
-.divider {
-  height: var(--border-width);
-  background: var(--border);
-  border: 0;
-  margin: 0;
-}
-
 /* Status text in a quiet bordered capsule. Neutral unless it is trouble. */
 .badge {
   display: inline-flex;
@@ -546,18 +527,9 @@ code,
   height: var(--icon-xs);
 }
 
-.badge-accent,
 .badge-danger {
   border-color: var(--accent-border);
   color: var(--accent-text);
-}
-
-.dot {
-  width: var(--space-1-5);
-  height: var(--space-1-5);
-  border-radius: 50%;
-  background: currentColor;
-  flex: none;
 }
 
 .kbd {
@@ -589,95 +561,10 @@ code,
   user-select: none;
 }
 
-.avatar-lg {
-  width: 2.25rem;
-  height: 2.25rem;
-  font-size: var(--text-xs);
-}
-
 .avatar-sm {
   width: 1.25rem;
   height: 1.25rem;
   font-size: 0.5625rem;
-}
-
-/* --- segmented control -------------------------------------------------- */
-
-.segmented {
-  display: inline-flex;
-  padding: var(--space-0-5);
-  gap: var(--space-0-5);
-  border-radius: var(--radius-button);
-  border: var(--border-width) solid var(--border);
-}
-
-.segmented button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1-5);
-  height: 1.625rem;
-  min-width: 1.625rem;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--text-3);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.segmented button:hover {
-  color: var(--text);
-}
-
-.segmented button[aria-pressed="true"],
-.segmented button[aria-checked="true"] {
-  background: var(--surface-3);
-  color: var(--text);
-}
-
-/* --- chips (filters) ---------------------------------------------------- */
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: var(--control-sm);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius);
-  border: var(--border-width) solid var(--border);
-  background: transparent;
-  color: var(--text-2);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
-
-.chip:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.chip[aria-pressed="true"] {
-  background: var(--surface-3);
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.chip .count {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  color: var(--text-3);
 }
 
 /* Set by PauseOffscreen (components/story/in-view.tsx) while out of view. */

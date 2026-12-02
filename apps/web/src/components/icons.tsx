@@ -3,10 +3,8 @@
 
 import type { ReactNode, SVGProps } from "react";
 
-type IconProps = SVGProps<SVGSVGElement> & { title?: string };
-
 function icon(paths: ReactNode) {
-  return function Icon({ title, className = "icon", ...props }: IconProps) {
+  return function Icon({ className = "icon", ...props }: SVGProps<SVGSVGElement>) {
     return (
       <svg
         viewBox="0 0 24 24"
@@ -16,11 +14,9 @@ function icon(paths: ReactNode) {
         strokeLinecap="round"
         strokeLinejoin="round"
         className={className}
-        aria-hidden={title ? undefined : true}
-        role={title ? "img" : undefined}
+        aria-hidden
         {...props}
       >
-        {title && <title>{title}</title>}
         {paths}
       </svg>
     );
@@ -61,22 +57,6 @@ export const LogOutIcon = icon(
   </>,
 );
 
-export const SunIcon = icon(
-  <>
-    <circle cx="12" cy="12" r="4" />
-    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4" />
-  </>,
-);
-
-export const MoonIcon = icon(<path d="M20.5 13.5A8.5 8.5 0 1 1 10.5 3.5a6.6 6.6 0 0 0 10 10z" />);
-
-export const MonitorIcon = icon(
-  <>
-    <rect x="2.5" y="3.5" width="19" height="13" rx="2" />
-    <path d="M8 20.5h8M12 16.5v4" />
-  </>,
-);
-
 export const SearchIcon = icon(
   <>
     <circle cx="11" cy="11" r="7" />
@@ -90,8 +70,6 @@ export const XIcon = icon(<path d="M18 6 6 18M6 6l12 12" />);
 export const CheckIcon = icon(<path d="M20 6 9 17l-5-5" />);
 export const ArrowRightIcon = icon(<path d="M5 12h14M13 6l6 6-6 6" />);
 export const ChevronRightIcon = icon(<path d="m9 6 6 6-6 6" />);
-export const ChevronLeftIcon = icon(<path d="m15 6-6 6 6 6" />);
-
 export const FitIcon = icon(
   <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />,
 );
@@ -112,45 +90,10 @@ export const AlertIcon = icon(
   </>,
 );
 
-export const BlockedIcon = icon(
-  <>
-    <circle cx="12" cy="12" r="9" />
-    <path d="m5.7 5.7 12.6 12.6" />
-  </>,
-);
-
-export const XCircleIcon = icon(
-  <>
-    <circle cx="12" cy="12" r="9" />
-    <path d="m15 9-6 6M9 9l6 6" />
-  </>,
-);
-
 export const CheckCircleIcon = icon(
   <>
     <circle cx="12" cy="12" r="9" />
     <path d="m8.5 12.5 2.5 2.5 5-5.5" />
-  </>,
-);
-
-export const ClockIcon = icon(
-  <>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 7v5l3.2 2" />
-  </>,
-);
-
-export const DriftIcon = icon(
-  <>
-    <path d="M4 7h11M4 7l3-3M4 7l3 3" />
-    <path d="M20 17H9M20 17l-3-3M20 17l-3 3" />
-  </>,
-);
-
-export const LinkIcon = icon(
-  <>
-    <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L11.8 5.2" />
-    <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
   </>,
 );
 
@@ -168,24 +111,6 @@ export const PullRequestIcon = icon(
     <circle cx="18" cy="18.5" r="2.5" />
     <path d="M6 8v8M18 16V9.5a3 3 0 0 0-3-3h-4" />
     <path d="m13 4-2.5 2.5L13 9" />
-  </>,
-);
-
-export const MergeIcon = icon(
-  <>
-    <circle cx="6" cy="5.5" r="2.5" />
-    <circle cx="6" cy="18.5" r="2.5" />
-    <circle cx="18" cy="12" r="2.5" />
-    <path d="M6 8v8M7.5 7.5c1.5 2.8 4.2 4.5 8 4.5" />
-  </>,
-);
-
-export const DraftIcon = icon(
-  <>
-    <circle cx="6" cy="5.5" r="2.5" />
-    <circle cx="6" cy="18.5" r="2.5" />
-    <circle cx="18" cy="18.5" r="2.5" />
-    <path d="M6 8v8M18 11v1.5M18 6.5V8" />
   </>,
 );
 
@@ -212,14 +137,6 @@ export const UserIcon = icon(
   </>,
 );
 
-export const UsersIcon = icon(
-  <>
-    <circle cx="9" cy="8" r="3.5" />
-    <path d="M2.5 20.5a6.5 6.5 0 0 1 13 0" />
-    <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20.5a6.5 6.5 0 0 0-4-6" />
-  </>,
-);
-
 export const IdentityIcon = icon(
   <>
     <rect x="3" y="5" width="18" height="14" rx="2.5" />
@@ -237,29 +154,6 @@ export const ModuleIcon = icon(
   </>,
 );
 
-export const ActivityIcon = icon(<path d="M22 12h-4l-3 8L9 4l-3 8H2" />);
-
-export const LayersIcon = icon(
-  <>
-    <path d="m12 3 9.5 4.8L12 12.5 2.5 7.8z" />
-    <path d="m2.5 12.2 9.5 4.8 9.5-4.8M2.5 16.4l9.5 4.8 9.5-4.8" />
-  </>,
-);
-
-export const SparkIcon = icon(
-  <>
-    <path d="M12 3.5 13.9 9l5.6 2-5.6 2L12 18.5 10.1 13l-5.6-2 5.6-2z" />
-    <path d="M19 3v3M17.5 4.5h3" />
-  </>,
-);
-
-export const InfoIcon = icon(
-  <>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 16v-4.5M12 8h.01" />
-  </>,
-);
-
 export const EyeIcon = icon(
   <>
     <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
@@ -274,24 +168,9 @@ export const EyeOffIcon = icon(
   </>,
 );
 
-export const LockIcon = icon(
-  <>
-    <rect x="4" y="10.5" width="16" height="10.5" rx="2.5" />
-    <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
-  </>,
-);
-
 export const FilterIcon = icon(<path d="M3.5 5h17l-6.5 7.5V19l-4 2v-8.5z" />);
 
 export const FlagIcon = icon(<path d="M5 21V4M5 4h12.5l-2.5 4.5 2.5 4.5H5" />);
 
 export const ArrowLeftIcon = icon(<path d="M19 12H5M11 6l-6 6 6 6" />);
 
-export const MenuIcon = icon(<path d="M4 7h16M4 12h16M4 17h16" />);
-
-export const ExternalIcon = icon(
-  <>
-    <path d="M14 4h6v6M20 4l-9 9" />
-    <path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" />
-  </>,
-);

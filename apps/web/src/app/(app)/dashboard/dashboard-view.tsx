@@ -16,7 +16,7 @@ import {
   type Dashboard,
   type SourceCount,
 } from "../../../lib/source-records.ts";
-import { SOURCE_IDS, sourceInfo, type SourceId } from "../../../lib/sources.ts";
+import { isSourceId, SOURCE_IDS, sourceInfo, type SourceId } from "../../../lib/sources.ts";
 import { ago, stamp } from "../../../lib/workspace/time.ts";
 import styles from "./dashboard.module.css";
 
@@ -25,10 +25,6 @@ export type DashboardState =
   | { kind: "records"; dashboard: Dashboard }
   | { kind: "unavailable" }
   | { kind: "failed" };
-
-function isSourceId(source: string): source is SourceId {
-  return (SOURCE_IDS as readonly string[]).includes(source);
-}
 
 function sourceName(source: string): string {
   return isSourceId(source) ? sourceInfo(source).name : source;
@@ -134,7 +130,7 @@ function Summary({ dashboard: { summary } }: { dashboard: Dashboard }) {
   return (
     <section className={styles.stats} aria-label="Summary">
       {cards.map(({ label, value, none }) => (
-        <div key={label} className={`${styles.stat} ${styles.statStatic}`} data-tone="neutral">
+        <div key={label} className={`${styles.stat} ${styles.statStatic}`}>
           <span className={styles.statLabel}>{label}</span>
           <span className={styles.statValue}>{value.total.toLocaleString("en-US")}</span>
           <span className={styles.statDetail}>{breakdownText(value, none)}</span>

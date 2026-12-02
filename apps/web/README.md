@@ -72,7 +72,7 @@ The rest is real code that keeps working when the data comes from the graph inst
 - **One row per object version.** A row is unique on `(source, tenant, object_id, version)`, so everything reads the newest version of each object, ordered by the source's own time (`occurred_at`, then `id`), not by arrival ([EMBER-63](../../docs/ingestion/architecture.md#source-ordering-value-ember-63)). An object whose newest version is a tombstone (`record.tombstone` on GitHub and GitLab, `record.deleted` on Jira and Slack) is gone.
 - **Open** means each source's own words: GitHub `open`, GitLab `opened`, and for Jira any status category but `done`. A pull request GitHub also sends as an issue counts once, as a pull request. Messages are Slack's, from the last 7 days.
 - **Activity** shows pull and merge requests, issues, reviews, comments and messages. Commits, refs, labels, users and channels count toward a source's records but aren't activity. A message links to its channel: Slack's permalink needs the workspace domain, which a record doesn't hold.
-- **Not shown yet:** "Needs attention" and "Work in flight" need tickets linked to pull requests. The code for them (`insights.tsx`, `src/lib/workspace/`) stays until linking exists.
+- **Not shown yet:** "Needs attention" and "Work in flight" need tickets linked to pull requests. The graph page still shows the insights on each node.
 
 Tests run against Postgres when `TEST_POSTGRES_URL` is set, with the ingestion migrations applied (CI's web job does both). The query reads every version of the tenant's rows to find the newest; if a tenant grows large enough for that to show, keep the current state in a table of its own rather than adding indexes to this one.
 
