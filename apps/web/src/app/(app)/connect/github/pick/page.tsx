@@ -5,11 +5,11 @@
 // connected can be ticked and connected.
 
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { PICK_COOKIE, unseal } from "../../../../../lib/github-connect.ts";
+import { trip } from "../../../../../lib/github-connect.ts";
 import { requireOrganization } from "../../../../../lib/session.ts";
-import { cookieSecret, type PickState } from "../../../../connect/github/server.ts";
+import { readPick } from "../../../../connect/flow.ts";
+import type { GitHubPick } from "../../../../connect/github/flow.ts";
 import styles from "../../../settings/settings.module.css";
 import { connectPicked } from "./actions.ts";
 
@@ -17,11 +17,7 @@ export const metadata: Metadata = { title: "Connect GitHub" };
 
 export default async function PickInstallationsPage() {
   const user = await requireOrganization("/settings");
-  const pick = unseal<PickState>((await cookies()).get(PICK_COOKIE)?.value, await cookieSecret());
-  // The organization the round trip started in, which may not be the active one any more
-  const organization = pick && pick.userId === user.id ? user.memberships.find((m) => m.id === pick.organizationId) : undefined;
-  const usable = organization ? pick : null;
-  const open = usable?.candidates.filter((c) => c.blocked === null) ?? [];
+  const usable = await readPick<GitHubPick>(trip, user);
 
   return (
     <div className={styles.page}>
@@ -36,14 +32,14 @@ export default async function PickInstallationsPage() {
           <p className={styles.empty}>
             This list expired. <a href="/connect/github?existing=1">Sign in to GitHub again</a> to see your installations.
           </p>
-        ) : usable.candidates.length === 0 ? (
+        ) : usable.pick.candidates.length === 0 ? (
           <p className={styles.empty}>
             GitHub lists no installations of the App for your account. <a href="/connect/github">Install it</a> instead.
           </p>
         ) : (
           <form action={connectPicked}>
             <ul className={styles.list} role="list">
-              {usable.candidates.map((c) => (
+              {usable.pick.candidates.map((c) => (
                 <li key={c.installationId} className={styles.listRow}>
                   <label className={styles.checkRow}>
                     <input type="checkbox" name="installation" value={c.installationId} disabled={c.blocked !== null} />
@@ -56,11 +52,11 @@ export default async function PickInstallationsPage() {
               ))}
             </ul>
             <div className={`${styles.inline} ${styles.formActions}`}>
-              <span className="field-hint">Connecting files its data under {organization?.name}.</span>
+              <span className="field-hint">Connecting files its data under {usable.organization.name}.</span>
               <Link className="btn btn-ghost" href="/settings#connections">
                 Cancel
               </Link>
-              <button className="btn btn-primary" type="submit" disabled={open.length === 0}>
+              <button className="btn btn-primary" type="submit" disabled={usable.pick.candidates.every((c) => c.blocked !== null)}>
                 Connect selected
               </button>
             </div>

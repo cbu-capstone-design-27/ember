@@ -9,6 +9,33 @@
 import type pg from "pg";
 import { storeCredential, type KeyRing } from "./source-credentials.ts";
 
+/** Run `work` in one transaction: committed when it returns, rolled back when it throws. */
+export async function transaction<T>(pool: pg.Pool, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const result = await work(client);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** An https URL from the environment, trimmed, or null when it isn't one. */
+export function httpsUrl(raw: string | undefined): string | null {
+  const url = raw?.trim();
+  return url && URL.parse(url)?.protocol === "https:" ? url : null;
+}
+
+/** A field of a stored credential, or "" when another version wrote something else there. */
+export function textOr(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
 /** Seconds between the two hand-offs. Intake gives up on a commit after 8 s. */
 export const SECOND_HAND_OFF_DELAY_MS = 10_000;
 
@@ -55,10 +82,7 @@ export async function connectAccount(
   input: ConnectInput,
   credential?: { ring: KeyRing; secret: Record<string, unknown> },
 ): Promise<ConnectResult> {
-  const client = await pool.connect();
-  let result: ConnectResult;
-  try {
-    await client.query("begin");
+  const result = await transaction(pool, async (client): Promise<ConnectResult> => {
     // One connect per account at a time, so two tenants can't both pass the check below
     await client.query("select pg_advisory_xact_lock(hashtext('installations:' || $1 || ':' || $2))", [
       input.source,
@@ -70,10 +94,7 @@ export async function connectAccount(
        limit 1`,
       [input.source, input.accountId, input.externalId, input.tenant],
     );
-    if (held.length > 0) {
-      await client.query("rollback");
-      return { ok: false, reason: "other-tenant" };
-    }
+    if (held.length > 0) return { ok: false, reason: "other-tenant" };
     const { rows } = await client.query<{ inserted: boolean }>(
       `insert into public.installations (source, account_id, tenant, label, external_id, connected_by)
        values ($1, $2, $3, $4, $5, $6)
@@ -84,16 +105,11 @@ export async function connectAccount(
        returning (xmax = 0) as inserted`,
       [input.source, input.accountId, input.tenant, input.label, input.externalId, input.userId],
     );
+    if (credential) await storeCredential(client, credential.ring, input, credential.secret);
     // The check above ran under the lock, so the conflict, if any, is this tenant's own row
-    result = { ok: true, reconnected: !rows[0]?.inserted };
-    if (credential) await storeCredential(client, credential.ring, { source: input.source, accountId: input.accountId }, credential.secret);
-    await client.query("commit");
-  } catch (error) {
-    await client.query("rollback").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
+    return { ok: true, reconnected: !rows[0]?.inserted };
+  });
+  if (!result.ok) return result;
   await handOff(pool, input);
   return result;
 }
@@ -104,9 +120,7 @@ export async function connectAccount(
  * update, hence the notify. Returns how many deliveries were handed over.
  */
 export async function handOff(pool: pg.Pool, { source, accountId, tenant }: Pick<ConnectInput, "source" | "accountId" | "tenant">): Promise<number> {
-  const client = await pool.connect();
-  try {
-    await client.query("begin");
+  return transaction(pool, async (client) => {
     const { rowCount } = await client.query(
       `update public.raw_events set tenant = $3
        where source = $1 and account_id = $2 and tenant is null
@@ -115,14 +129,8 @@ export async function handOff(pool: pg.Pool, { source, accountId, tenant }: Pick
       [source, accountId, tenant],
     );
     await client.query("select pg_notify('raw_events', $1)", [source]);
-    await client.query("commit");
     return rowCount ?? 0;
-  } catch (error) {
-    await client.query("rollback").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 /** The second hand-off, for `after()`: waits, then runs, and logs instead of throwing. */
@@ -138,26 +146,13 @@ export async function handOffAgainLater(pool: pg.Pool, input: Pick<ConnectInput,
 
 /** A tenant's connections, of one source or of all, by source then oldest first. */
 export async function listConnections(pool: pg.Pool, tenant: string, source?: string): Promise<Connection[]> {
-  const { rows } = await pool.query<{
-    source: string;
-    account_id: string;
-    label: string | null;
-    added_at: Date;
-    disconnected_at: Date | null;
-    connected_by: string | null;
-  }>(
-    `select source, account_id, label, added_at, disconnected_at, connected_by from public.installations
+  const { rows } = await pool.query<Connection>(
+    `select source, account_id as "accountId", label, added_at as "addedAt", disconnected_at as "disconnectedAt", connected_by as "connectedBy"
+     from public.installations
      where tenant = $1 and ($2::text is null or source = $2) order by source, added_at, account_id`,
     [tenant, source ?? null],
   );
-  return rows.map((r) => ({
-    source: r.source,
-    accountId: r.account_id,
-    label: r.label,
-    addedAt: r.added_at,
-    disconnectedAt: r.disconnected_at,
-    connectedBy: r.connected_by,
-  }));
+  return rows;
 }
 
 export type DisconnectResult =
@@ -180,9 +175,7 @@ export async function disconnectAccount(
   pool: pg.Pool,
   { source, accountId, tenant }: Pick<ConnectInput, "source" | "accountId" | "tenant">,
 ): Promise<DisconnectResult> {
-  const client = await pool.connect();
-  try {
-    await client.query("begin");
+  return transaction(pool, async (client): Promise<DisconnectResult> => {
     const { rows } = await client.query<{ already: boolean }>(
       `with target as (
          select source, account_id, disconnected_at is not null as already from public.installations
@@ -193,19 +186,10 @@ export async function disconnectAccount(
        returning target.already`,
       [source, accountId, tenant],
     );
-    if (rows.length === 0) {
-      await client.query("rollback");
-      return { ok: false, reason: "not-found" };
-    }
+    if (rows.length === 0) return { ok: false, reason: "not-found" };
     await client.query("delete from public.source_credentials where source = $1 and account_id = $2", [source, accountId]);
-    await client.query("commit");
     return { ok: true, already: rows[0].already };
-  } catch (error) {
-    await client.query("rollback").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 /**

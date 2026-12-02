@@ -13,23 +13,14 @@
 //
 // Server only: it holds the app's client secret.
 
-import { randomBytes } from "node:crypto";
 import type pg from "pg";
-import { connectAccount, type ConnectResult } from "./connections.ts";
-import { cookieSealer, sameState } from "./signed-cookies.ts";
+import { connectAccount, textOr, type ConnectResult } from "./connections.ts";
+import { connectRoundTrip } from "./signed-cookies.ts";
 import { KeyRing, loadCredential } from "./source-credentials.ts";
 
 export const SLACK_WEB = "https://slack.com";
 export const SLACK_API = "https://slack.com/api";
 export const SOURCE = "slack";
-
-/** Where Slack sends the browser back: the app's Redirect URL is this path on BETTER_AUTH_URL. */
-export const CALLBACK_PATH = "/connect/slack/callback";
-/** The state cookie is sent only to the connect routes. */
-export const COOKIE_PATH = "/connect/slack";
-/** The round trip through Slack: which organization, who started it, and the state Slack must echo. */
-export const STATE_COOKIE = "ember_slack_connect";
-export const STATE_TTL_SECONDS = 15 * 60;
 
 /**
  * The bot scopes, as docs/ingestion/slack-app-manifest.json lists them
@@ -59,26 +50,8 @@ export function slackAppConfig(env: Record<string, string | undefined> = process
   return clientId && clientSecret ? { clientId, clientSecret } : null;
 }
 
-// The state cookie is signed with a key only this flow uses.
-export const { seal, unseal } = cookieSealer("ember:connect-slack");
-
-/** The state cookie's content. `state` is what Slack has to send back. */
-export interface ConnectState {
-  state: string;
-  organizationId: string;
-  userId: string;
-}
-
-export function newState(): string {
-  return randomBytes(24).toString("base64url");
-}
-
-/** The state cookie's content when the callback belongs to the round trip this browser started, else null. */
-export function matchState(sealed: string | undefined, returned: string | null, userId: string, secret: string, now = Date.now()) {
-  const value = unseal<ConnectState>(sealed, secret, now);
-  if (!value || value.userId !== userId) return null;
-  return sameState(value.state, returned) ? value : null;
-}
+export const trip = connectRoundTrip("slack");
+export const { seal, matchState } = trip;
 
 /** Slack's install screen for the bot scopes. The workspace is the one the person picks there. */
 export function authorizeUrl(config: SlackAppConfig, state: string, redirectUri: string): string {
@@ -239,9 +212,9 @@ export function asSlackCredential(value: Record<string, unknown> | null): SlackC
   return {
     bot_token: value.bot_token,
     bot_user_id: value.bot_user_id,
-    scope: typeof value.scope === "string" ? value.scope : "",
-    app_id: typeof value.app_id === "string" ? value.app_id : "",
-    installed_by: typeof value.installed_by === "string" ? value.installed_by : "",
+    scope: textOr(value.scope),
+    app_id: textOr(value.app_id),
+    installed_by: textOr(value.installed_by),
     enterprise_id: typeof value.enterprise_id === "string" ? value.enterprise_id : null,
   };
 }

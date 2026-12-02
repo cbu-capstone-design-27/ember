@@ -6,7 +6,7 @@
 //
 // Server only.
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export interface CookieSealer {
   /** `value` as `<payload>.<signature>`, valid for `ttlSeconds`. */
@@ -44,8 +44,43 @@ export function cookieSealer(purpose: string): CookieSealer {
   };
 }
 
+/** The state cookie's content. `state` is what the source has to send back. */
+export interface ConnectState {
+  state: string;
+  organizationId: string;
+  userId: string;
+}
+
+/**
+ * One source's OAuth round trip: where the source sends the browser back (the
+ * path registered with it, on BETTER_AUTH_URL), and the cookies, sent only to
+ * the connect routes and signed with a key only this flow uses.
+ */
+export function connectRoundTrip<S extends ConnectState = ConnectState>(source: string) {
+  const { seal, unseal } = cookieSealer(`ember:connect-${source}`);
+  return {
+    callbackPath: `/connect/${source}/callback`,
+    cookiePath: `/connect/${source}`,
+    /** Which organization, who started it, and the state the source must echo. */
+    stateCookie: `ember_${source}_connect`,
+    /** What the picker offers, checked once at the callback. */
+    pickCookie: `ember_${source}_pick`,
+    stateTtlSeconds: 15 * 60,
+    seal,
+    unseal,
+    newState: () => randomBytes(24).toString("base64url"),
+    /** The state cookie's content when the callback belongs to the round trip this browser started, else null. */
+    matchState(sealed: string | undefined, returned: string | null, userId: string, secret: string, now = Date.now()): S | null {
+      const value = unseal<S>(sealed, secret, now);
+      return value && value.userId === userId && sameState(value.state, returned) ? value : null;
+    },
+  };
+}
+
+export type RoundTrip<S extends ConnectState> = ReturnType<typeof connectRoundTrip<S>>;
+
 /** Whether `returned` is the state `expected` holds, in constant time. */
-export function sameState(expected: string, returned: string | null): boolean {
+function sameState(expected: string, returned: string | null): boolean {
   if (!returned) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(returned);

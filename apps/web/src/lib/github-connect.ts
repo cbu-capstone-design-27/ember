@@ -8,22 +8,12 @@
 //
 // Server only: it holds the App's client secret.
 
-import { randomBytes } from "node:crypto";
-import { cookieSealer, sameState } from "./signed-cookies.ts";
+import { connectRoundTrip, type ConnectState } from "./signed-cookies.ts";
 
 export const GITHUB_API = "https://api.github.com";
 export const GITHUB_WEB = "https://github.com";
 
-/** Where GitHub sends the browser back: the App's Callback URL is this path on BETTER_AUTH_URL. */
-export const CALLBACK_PATH = "/connect/github/callback";
-
-/** The cookies below are sent only to the connect routes. */
-export const COOKIE_PATH = "/connect/github";
-/** The round trip through GitHub: which organization, who started it, and the state GitHub must echo. */
-export const STATE_COOKIE = "ember_github_connect";
-/** The installations the existing-installation path offers, checked once at the callback. */
-export const PICK_COOKIE = "ember_github_pick";
-export const STATE_TTL_SECONDS = 15 * 60;
+/** The browser keeps what the existing-installation picker offers this long. */
 export const PICK_TTL_SECONDS = 10 * 60;
 
 export interface GitHubAppConfig {
@@ -41,29 +31,12 @@ export function githubAppConfig(env: Record<string, string | undefined> = proces
   return { slug: env.GITHUB_APP_SLUG?.trim() || "ember-ingest", clientId, clientSecret };
 }
 
-// The state and picker cookies are signed with a key only this flow uses (lib/signed-cookies.ts).
-export const { seal, unseal } = cookieSealer("ember:connect-github");
-
-export type ConnectMode = "install" | "existing";
-
-/** The state cookie's content. `state` is what GitHub has to send back. */
-export interface ConnectState {
-  state: string;
-  organizationId: string;
-  userId: string;
-  mode: ConnectMode;
+export interface GitHubConnectState extends ConnectState {
+  mode: "install" | "existing";
 }
 
-export function newState(): string {
-  return randomBytes(24).toString("base64url");
-}
-
-/** The state cookie's content when the callback belongs to the round trip this browser started, else null. */
-export function matchState(sealed: string | undefined, returned: string | null, userId: string, secret: string, now = Date.now()) {
-  const value = unseal<ConnectState>(sealed, secret, now);
-  if (!value || value.userId !== userId) return null;
-  return sameState(value.state, returned) ? value : null;
-}
+export const trip = connectRoundTrip<GitHubConnectState>("github");
+export const { seal, unseal, matchState } = trip;
 
 /** Install the App, with our state (GitHub sends it back only to installs that start here). */
 export function installUrl(config: GitHubAppConfig, state: string): string {
@@ -102,6 +75,8 @@ export class GitHubError extends Error {
 
 type Fetch = typeof fetch;
 
+const API_HEADERS = { accept: "application/vnd.github+json", "user-agent": "ember-web", "x-github-api-version": "2022-11-28" };
+
 export class GitHubClient {
   private readonly config: GitHubAppConfig;
   private readonly fetchImpl: Fetch;
@@ -113,12 +88,7 @@ export class GitHubClient {
 
   private async api<T>(token: string, path: string): Promise<T> {
     const response = await this.fetchImpl(`${GITHUB_API}${path}`, {
-      headers: {
-        accept: "application/vnd.github+json",
-        authorization: `Bearer ${token}`,
-        "user-agent": "ember-web",
-        "x-github-api-version": "2022-11-28",
-      },
+      headers: { ...API_HEADERS, authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) throw new GitHubError(`GitHub answered ${response.status} to GET ${path.split("?")[0]}`, response.status);
@@ -182,11 +152,9 @@ export class GitHubClient {
       await this.fetchImpl(`${GITHUB_API}/applications/${encodeURIComponent(this.config.clientId)}/token`, {
         method: "DELETE",
         headers: {
-          accept: "application/vnd.github+json",
+          ...API_HEADERS,
           authorization: `Basic ${Buffer.from(`${this.config.clientId}:${this.config.clientSecret}`).toString("base64")}`,
           "content-type": "application/json",
-          "user-agent": "ember-web",
-          "x-github-api-version": "2022-11-28",
         },
         body: JSON.stringify({ access_token: token }),
         signal: AbortSignal.timeout(10_000),

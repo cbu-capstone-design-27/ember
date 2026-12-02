@@ -135,10 +135,10 @@ export async function storeCredential(db: pg.Pool | pg.PoolClient, ring: KeyRing
   );
 }
 
-/** The account's credential of the ring's kind, opened, or null when none is stored. */
-export async function loadCredential(db: pg.Pool | pg.PoolClient, ring: KeyRing, row: CredentialRow): Promise<Record<string, unknown> | null> {
+/** The account's credential of the ring's kind, opened, or null when none is stored. `lock` holds its row until the transaction ends. */
+export async function loadCredential(db: pg.Pool | pg.PoolClient, ring: KeyRing, row: CredentialRow, lock = false): Promise<Record<string, unknown> | null> {
   const { rows } = await db.query<{ key_id: string; ciphertext: Buffer }>(
-    "select key_id, ciphertext from public.source_credentials where source = $1 and account_id = $2 and kind = $3",
+    `select key_id, ciphertext from public.source_credentials where source = $1 and account_id = $2 and kind = $3 ${lock ? "for update" : ""}`,
     [row.source, row.accountId, ring.kind],
   );
   return rows[0] ? ring.open(row, rows[0].key_id, rows[0].ciphertext) : null;

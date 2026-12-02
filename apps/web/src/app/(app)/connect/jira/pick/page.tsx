@@ -4,12 +4,12 @@
 // organization. The consent waits server side for fifteen minutes.
 
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { loadPending, PICK_COOKIE, unseal, type PendingConsent, type PickState } from "../../../../../lib/jira-connect.ts";
+import { loadPending, type PickState } from "../../../../../lib/jira-connect.ts";
 import { requireOrganization } from "../../../../../lib/session.ts";
-import { cookieSecret } from "../../../../connect/server.ts";
-import { apiKeyRing, verificationStore } from "../../../../connect/jira/server.ts";
+import { readPick } from "../../../../connect/flow.ts";
+import { jira, verificationStore } from "../../../../connect/jira/flow.ts";
+import { keyRing } from "../../../../connect/server.ts";
 import styles from "../../../settings/settings.module.css";
 import { connectPickedSite } from "./actions.ts";
 
@@ -18,11 +18,9 @@ export const metadata: Metadata = { title: "Connect Jira" };
 export default async function PickJiraSitePage({ searchParams }: { searchParams: Promise<{ none?: string | string[] }> }) {
   const { none } = await searchParams;
   const user = await requireOrganization("/settings");
-  const pick = unseal<PickState>((await cookies()).get(PICK_COOKIE)?.value, await cookieSecret());
-  // The organization the round trip started in, which may not be the active one any more
-  const organization = pick && pick.userId === user.id ? user.memberships.find((m) => m.id === pick.organizationId) : undefined;
-  const ring = apiKeyRing();
-  const consent: PendingConsent | null = organization && pick && ring ? await loadPending(await verificationStore(), ring, pick) : null;
+  const usable = await readPick<PickState>(jira.trip, user);
+  const ring = keyRing("api");
+  const consent = usable && ring ? await loadPending(await verificationStore(), ring, usable.pick) : null;
 
   return (
     <div className={styles.page}>
@@ -72,7 +70,7 @@ export default async function PickJiraSitePage({ searchParams }: { searchParams:
                 <div className={`${styles.inline} ${styles.formActions}`}>
                   <span className="field-hint">
                     Ember receives changes to the ticked projects as {consent.atlassian.displayName || "the Jira user who consented"}, and files them under{" "}
-                    {organization?.name}.
+                    {usable?.organization.name}.
                   </span>
                   <Link className="btn btn-ghost" href="/settings#connections">
                     Cancel
