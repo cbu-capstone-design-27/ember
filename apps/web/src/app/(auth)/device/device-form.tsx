@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "../../../lib/auth-client.ts";
 import { BusyButton, Field, FormError } from "../../../components/ui.tsx";
-import styles from "../auth.module.css";
 import { decide } from "./actions.ts";
 
 type Outcome = "approved" | "denied" | "expired" | "invalid" | "taken";
@@ -36,9 +35,9 @@ export function DeviceMessage({ state }: { state: Outcome }) {
   const { title, text } = MESSAGES[state];
   return (
     <>
-      <div className={styles.heading}>
+      <div className="mb-8 grid gap-3">
         <h1>{title}</h1>
-        <p>{text}</p>
+        <p className="text-sm text-fg-2">{text}</p>
       </div>
       {state === "invalid" && <CodeInput />}
     </>
@@ -49,9 +48,9 @@ export function DeviceMessage({ state }: { state: Outcome }) {
 export function DeviceCodeForm() {
   return (
     <>
-      <div className={styles.heading}>
+      <div className="mb-8 grid gap-3">
         <h1>Sign in to the Ember CLI</h1>
-        <p>
+        <p className="text-sm text-fg-2">
           Enter the code <code>ember auth login</code> printed in your terminal.
         </p>
       </div>
@@ -62,11 +61,11 @@ export function DeviceCodeForm() {
 
 function CodeInput() {
   return (
-    <form className={styles.form} method="get" action="/device">
+    <form className="grid gap-4" method="get" action="/device">
       <Field label="Code">
-        <input className={`input ${styles.codeInput}`} name="user_code" placeholder="ABCD-EFGH" autoComplete="off" autoCapitalize="characters" spellCheck={false} required autoFocus />
+        <input className="input font-mono tracking-[0.12em] uppercase" name="user_code" placeholder="ABCD-EFGH" autoComplete="off" autoCapitalize="characters" spellCheck={false} required autoFocus />
       </Field>
-      <button type="submit" className="btn btn-primary btn-lg btn-block">
+      <button type="submit" className="btn btn-primary btn-lg btn-block mt-2">
         Continue
       </button>
     </form>
@@ -105,25 +104,25 @@ export function DeviceApproval({ userCode, code, email, here }: { userCode: stri
   if (outcome) return <DeviceMessage state={outcome} />;
   return (
     <>
-      <div className={styles.heading}>
+      <div className="mb-8 grid gap-3">
         <h1>Sign in to the Ember CLI</h1>
-        <p>
+        <p className="text-sm text-fg-2">
           Approve only if this code matches the one in your terminal. The CLI will be signed in as <b>{email}</b>.
         </p>
       </div>
-      <p className={styles.deviceCode} aria-label="Code">
+      <p className="mb-6 rounded-lg border border-line bg-surface p-5 text-center font-mono text-xl tracking-[0.16em]" aria-label="Code">
         {code}
       </p>
-      <div className={styles.form}>
+      <div className="grid gap-4">
         <FormError icon>{error}</FormError>
         <BusyButton busy={busy === "approve"} type="button" className="btn btn-primary btn-lg btn-block" disabled={busy !== null} onClick={() => onDecide("approve")}>
           {busy === "approve" ? "Approving…" : "Approve"}
         </BusyButton>
-        <button type="button" className="btn btn-secondary btn-lg btn-block" disabled={busy !== null} onClick={() => onDecide("deny")}>
+        <button type="button" className="btn btn-secondary btn-lg btn-block mt-2" disabled={busy !== null} onClick={() => onDecide("deny")}>
           {busy === "deny" ? "Denying…" : "Deny"}
         </button>
       </div>
-      <p className={styles.switch}>
+      <p className="mt-6 text-sm text-fg-2">
         Not {email}?{" "}
         <button type="button" className="btn btn-ghost btn-sm" disabled={busy !== null} onClick={switchAccount}>
           {busy === "switch" ? "Signing out…" : "Use another account"}

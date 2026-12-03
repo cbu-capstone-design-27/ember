@@ -17,9 +17,9 @@ import { requireOrganization } from "../../../lib/session.ts";
 import { DisconnectForm } from "./connection-forms.tsx";
 import { PasswordForm, PreviewDataForm, ProfileForm } from "./forms.tsx";
 import { InvitationList, InviteForm, TenantLinkForm } from "./organization-forms.tsx";
-import { ListRow, Section, SettingsPage } from "./section.tsx";
-import styles from "./settings.module.css";
+import { Empty, List, ListRow, Section, SettingsPage } from "./section.tsx";
 
+const connectActions = "flex flex-wrap items-center gap-2 border-t border-t-line p-4";
 export const metadata: Metadata = { title: "Settings" };
 
 const DATE = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -178,16 +178,16 @@ function ConnectRow(props: { source: SourceId; ready: boolean; needs: string | n
   const name = SOURCE_LABEL[props.source];
   if (!props.ready) {
     return (
-      <div className={styles.connectActions}>
-        <span className="field-hint">
+      <div className={connectActions}>
+        <span className="field-hint mr-auto">
           {`Connecting ${name} needs ${props.needs ?? "the Postgres database ingestion uses"}.`}
         </span>
       </div>
     );
   }
   return (
-    <div className={styles.connectActions}>
-      <span className="field-hint">{props.hint}</span>
+    <div className={connectActions}>
+      <span className="field-hint mr-auto">{props.hint}</span>
       {props.children}
       <a className="btn btn-primary" href={`/connect/${props.source}`}>
         {`Connect ${name}`}
@@ -227,7 +227,7 @@ export default async function Page({
       </Section>
 
       <Section id="organization-title" anchor="organization" title="Organization">
-        <dl className={styles.facts}>
+        <dl className="m-0 grid grid-cols-4 gap-4 p-4 text-sm max-600:grid-cols-1">
           {[
             ["Name", org.name],
             ["Slug", <code key="slug">{org.slug}</code>],
@@ -235,8 +235,8 @@ export default async function Page({
             ["Your role", org.role],
           ].map(([label, value]) => (
             <div key={label as string}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dt className="text-xs text-fg-3">{label}</dt>
+              <dd className="mx-0 mt-0.5 mb-0 truncate">{value}</dd>
             </div>
           ))}
         </dl>
@@ -244,7 +244,7 @@ export default async function Page({
 
       <Section id="connections-title" anchor="connections" title="Connections">
         {notice && (
-          <p className={`alert ${notice.error ? "alert-error" : ""} ${styles.notice}`} role={notice.error ? "alert" : "status"}>
+          <p className={`alert ${notice.error ? "alert-error" : ""} m-4`} role={notice.error ? "alert" : "status"}>
             {notice.text}
             {notice.link && (
               <>
@@ -257,7 +257,7 @@ export default async function Page({
           </p>
         )}
         {connections.length > 0 ? (
-          <ul className={styles.list} role="list">
+          <List>
             {connections.map((c) => (
               <ListRow
                 key={`${c.source}:${c.accountId}`}
@@ -271,7 +271,7 @@ export default async function Page({
                   </>
                 }
               >
-                <div className={styles.listActions}>
+                <div className="flex gap-1">
                   {c.disconnectedAt ? <span className="badge badge-danger">disconnected</span> : <span className="badge">connected</span>}
                   {canConnect && !c.disconnectedAt && c.source === "gitlab" && gitlabReady && (
                     <a className="btn btn-ghost btn-sm" href={`/connect/gitlab?account=${encodeURIComponent(c.accountId)}`}>
@@ -284,13 +284,13 @@ export default async function Page({
                 </div>
               </ListRow>
             ))}
-          </ul>
+          </List>
         ) : (
-          <p className={styles.empty}>No source is connected to {org.name}.</p>
+          <Empty>No source is connected to {org.name}.</Empty>
         )}
         {!canConnect ? (
-          <div className={styles.connectActions}>
-            <span className="field-hint">Owners and admins connect and disconnect sources.</span>
+          <div className={connectActions}>
+            <span className="field-hint mr-auto">Owners and admins connect and disconnect sources.</span>
           </div>
         ) : (
           <>
@@ -330,13 +330,13 @@ export default async function Page({
       </Section>
 
       <Section id="members" title="Members">
-        <ul className={styles.list} role="list">
+        <List>
           {members.map((member) => (
             <ListRow key={member.id} title={member.user.name} detail={member.user.email}>
               <span className="badge">{member.role}</span>
             </ListRow>
           ))}
-        </ul>
+        </List>
       </Section>
 
       {inviter && (
@@ -355,7 +355,7 @@ export default async function Page({
       )}
 
       <Section id="sources" title="Sources">
-        <div className={styles.sources}>
+        <div className="[&_[role=group]]:rounded-none [&_[role=group]]:border-0 [&_[role=group]]:border-b [&>div>:not([role=group])]:mx-4 [&>div>:not([role=group])]:mb-4">
           <SourcesForm initial={user.sources} mode="settings" />
         </div>
       </Section>
@@ -369,7 +369,7 @@ export default async function Page({
       </Section>
 
       <Section id="session" title="Session">
-        <div className={styles.inline}>
+        <div className="p-4">
           <SignOutButton className="btn btn-secondary" />
         </div>
       </Section>

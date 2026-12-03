@@ -2,7 +2,7 @@
 // everywhere (dashboard, graph, settings).
 
 // Theme tokens (--avatar-1..8 in globals.css), so each tone is tuned for light and dark.
-const PALETTE = Array.from({ length: 8 }, (_, i) => `var(--avatar-${i + 1})`);
+const PALETTE = Array.from({ length: 8 }, (_, i) => `var(--color-avatar-${i + 1})`);
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);

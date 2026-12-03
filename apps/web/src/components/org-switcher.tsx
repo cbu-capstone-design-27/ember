@@ -10,7 +10,6 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { authClient } from "../lib/auth-client.ts";
 import { CheckIcon, ChevronRightIcon } from "./icons.tsx";
-import styles from "./org-switcher.module.css";
 
 export interface SwitcherOrg {
   id: string;
@@ -35,30 +34,30 @@ export function OrgSwitcher({ organizations, activeId }: { organizations: Switch
   }
 
   return (
-    <details ref={menu} className={styles.switcher}>
-      <summary className={styles.summary} aria-label={`Organization: ${active?.name}. Switch organization`}>
-        <span className={styles.name}>{active?.name}</span>
-        {!active?.personal && <code>{active?.slug}</code>}
+    <details ref={menu} className="group relative">
+      <summary className="flex h-control-sm cursor-pointer list-none items-center gap-2 rounded-sm px-2 text-sm font-medium hover:bg-surface-2 [&_svg]:flex-none [&_svg]:transform-[rotate(90deg)] [&_svg]:text-fg-3 [&_svg]:transition-[transform] group-open:[&_svg]:transform-[rotate(-90deg)] [&::-webkit-details-marker]:hidden" aria-label={`Organization: ${active?.name}. Switch organization`}>
+        <span className="truncate">{active?.name}</span>
+        {!active?.personal && <code className="ml-auto max-w-[45%] truncate text-2xs font-normal text-fg-3">{active?.slug}</code>}
         <ChevronRightIcon />
       </summary>
-      <div className={styles.menu}>
-        <ul role="list">
+      <div className="absolute inset-x-0 top-[calc(100%+0.25rem)] z-50 grid gap-0.5 rounded-md border border-line bg-surface p-1 shadow-lg">
+        <ul className="grid gap-0.5 border-b border-b-line pb-1" role="list">
           {organizations.map((org) => (
             <li key={org.id}>
               <button
                 type="button"
-                className={styles.item}
+                className="flex h-control-sm w-full cursor-pointer items-center justify-between gap-2 rounded-sm border-0 bg-transparent px-2 py-0 text-left text-sm text-fg-2 no-underline hover:not-disabled:bg-surface-2 hover:not-disabled:text-fg aria-current:text-fg"
                 aria-current={org.id === activeId ? "true" : undefined}
                 disabled={busy !== null}
                 onClick={() => switchTo(org.id)}
               >
-                <span className={styles.name}>{org.name}</span>
+                <span className="truncate">{org.name}</span>
                 {busy === org.id ? <span className="spinner" aria-hidden="true" /> : org.id === activeId && <CheckIcon />}
               </button>
             </li>
           ))}
         </ul>
-        <Link href="/organizations" className={styles.item}>
+        <Link href="/organizations" className="flex h-control-sm w-full cursor-pointer items-center justify-between gap-2 rounded-sm bg-transparent px-2 text-left text-sm text-fg-2 no-underline hover:not-disabled:bg-surface-2 hover:not-disabled:text-fg aria-current:text-fg">
           Create or join an organization
         </Link>
       </div>

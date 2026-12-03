@@ -7,7 +7,8 @@ import { usePreview } from "../../../components/preview/store.tsx";
 import { authClient } from "../../../lib/auth-client.ts";
 import { authErrorMessage } from "../../../lib/auth-errors.ts";
 import { BusyButton, Field, StatusLine, type Status } from "../../../components/ui.tsx";
-import styles from "./settings.module.css";
+
+const formActions = "flex items-center justify-end gap-4";
 
 export function ProfileForm({ name, email, memberSince }: { name: string; email: string; memberSince: string }) {
   const router = useRouter();
@@ -27,7 +28,7 @@ export function ProfileForm({ name, email, memberSince }: { name: string; email:
   }
 
   return (
-    <form className={styles.form} onSubmit={onSubmit}>
+    <form className="grid gap-4 p-4" onSubmit={onSubmit}>
       <Field label="Full name">
         <input className="input" value={value} onChange={(e) => setValue(e.target.value)} autoComplete="name" required maxLength={120} />
       </Field>
@@ -35,7 +36,7 @@ export function ProfileForm({ name, email, memberSince }: { name: string; email:
         <input className="input" value={email} readOnly aria-describedby="email-hint" />
       </Field>
       <StatusLine status={status} />
-      <div className={styles.formActions}>
+      <div className={formActions}>
         <BusyButton busy={busy} className="btn btn-primary" type="submit" disabled={busy || value.trim() === name || !value.trim()}>
           Save profile
         </BusyButton>
@@ -71,11 +72,11 @@ export function PasswordForm() {
   }
 
   return (
-    <form className={styles.form} onSubmit={onSubmit}>
+    <form className="grid gap-4 p-4" onSubmit={onSubmit}>
       <Field label="Current password">
         <PasswordInput name="currentPassword" autoComplete="current-password" required />
       </Field>
-      <div className={styles.twoCol}>
+      <div className="grid grid-cols-2 gap-4 max-900:grid-cols-1">
         <Field label="New password">
           <PasswordInput name="newPassword" autoComplete="new-password" minLength={8} required />
         </Field>
@@ -84,8 +85,8 @@ export function PasswordForm() {
         </Field>
       </div>
       <StatusLine status={status} />
-      <div className={styles.formActions}>
-        <span className="field-hint">Changing it signs you out everywhere else.</span>
+      <div className={formActions}>
+        <span className="field-hint mr-auto">Changing it signs you out everywhere else.</span>
         <BusyButton busy={busy} className="btn btn-secondary" type="submit" disabled={busy}>
           Change password
         </BusyButton>
@@ -98,13 +99,13 @@ export function PreviewDataForm() {
   const { editCount, dismissed, reset, model } = usePreview();
   const changes = editCount + dismissed.length;
   return (
-    <div className={styles.form}>
-      <p className={styles.prose}>
-        The dashboard and the graph show <b>{model.ws.organization.name}</b>, a made-up team. You can act on it like real
+    <div className="grid gap-4 p-4">
+      <p className="text-sm text-fg-2">
+        The dashboard and the graph show <b className="font-medium text-fg">{model.ws.organization.name}</b>, a made-up team. You can act on it like real
         data: move tickets, comment, re-run checks, post in Slack. Changes are saved in this browser only.
       </p>
-      <div className={styles.formActions}>
-        <span className="field-hint">
+      <div className={formActions}>
+        <span className="field-hint mr-auto">
           {changes === 0
             ? "You haven't changed anything yet."
             : `${editCount} change${editCount === 1 ? "" : "s"} and ${dismissed.length} dismissed insight${dismissed.length === 1 ? "" : "s"}.`}

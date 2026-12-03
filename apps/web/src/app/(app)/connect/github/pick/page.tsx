@@ -9,8 +9,8 @@ import { trip } from "../../../../../lib/github-connect.ts";
 import { requireOrganization } from "../../../../../lib/session.ts";
 import { readPick } from "../../../../connect/flow.ts";
 import type { GitHubPick } from "../../../../connect/github/flow.ts";
-import { CheckRow, ConnectFoot, Section, SettingsPage } from "../../../settings/section.tsx";
-import styles from "../../../settings/settings.module.css";
+import { CheckRow, ConnectFoot, Empty, List, Section, SettingsPage } from "../../../settings/section.tsx";
+
 import { connectPicked } from "./actions.ts";
 
 export const metadata: Metadata = { title: "Connect GitHub" };
@@ -23,16 +23,16 @@ export default async function PickInstallationsPage() {
     <SettingsPage title="Connect GitHub">
       <Section id="installations" title="Your ember-ingest installations">
         {!usable ? (
-          <p className={styles.empty}>
+          <Empty>
             This list expired. <a href="/connect/github?existing=1">Sign in to GitHub again</a> to see your installations.
-          </p>
+          </Empty>
         ) : usable.pick.candidates.length === 0 ? (
-          <p className={styles.empty}>
+          <Empty>
             GitHub lists no installations of the App for your account. <a href="/connect/github">Install it</a> instead.
-          </p>
+          </Empty>
         ) : (
           <form action={connectPicked}>
-            <ul className={styles.list} role="list">
+            <List>
               {usable.pick.candidates.map((c) => (
                 <CheckRow
                   key={c.installationId}
@@ -43,8 +43,8 @@ export default async function PickInstallationsPage() {
                   detail={c.blocked ?? `${c.type === "Organization" ? "Organization" : "Personal account"} · installation ${c.installationId}`}
                 />
               ))}
-            </ul>
-            <ConnectFoot className={styles.inline} hint={<>Connecting files its data under {usable.organization.name}.</>}>
+            </List>
+            <ConnectFoot className="p-4" hint={<>Connecting files its data under {usable.organization.name}.</>}>
               <button className="btn btn-primary" type="submit" disabled={usable.pick.candidates.every((c) => c.blocked !== null)}>
                 Connect selected
               </button>

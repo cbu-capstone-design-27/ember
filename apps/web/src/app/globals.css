@@ -1,19 +1,33 @@
 /*
- * Ember design tokens and shared components.
+ * Tailwind CSS v4 with Ember's design tokens as its theme, and the few rules
+ * utilities can't replace: the base styles and the shared components.
  *
  * Dark first: near-black ground, panels one step lighter with 1px borders,
  * neutral greys, and one accent (the fire's ember orange) kept for drift,
  * errors and focus. One sans (Geist) for all text; Geist Mono only for
- * technical values. Every module uses these tokens, never raw values.
+ * technical values. Components use these tokens, never raw values.
  *
  * The theme follows the system (prefers-color-scheme); light reuses the same
- * roles.
+ * roles. Tailwind's own theme and reset are left out, so a utility can only
+ * name a token below.
  */
 
-:root {
-  color-scheme: dark;
+@layer theme, base, components, utilities;
+@import "tailwindcss/utilities" layer(utilities);
+@import "./(app)/graph/canvas.css" layer(components);
+@import "../components/story/mini-graph.css" layer(components);
 
-  /* --- type ---------------------------------------------------------------- */
+/* Hover as plain :hover, and max-width breakpoints, widest first so a narrower one wins. */
+@custom-variant hover (&:hover);
+@custom-variant light (@media (prefers-color-scheme: light));
+@custom-variant max-1180 (@media (max-width: 1180px));
+@custom-variant max-1100 (@media (max-width: 1100px));
+@custom-variant max-900 (@media (max-width: 900px));
+@custom-variant max-860 (@media (max-width: 860px));
+@custom-variant max-760 (@media (max-width: 760px));
+@custom-variant max-600 (@media (max-width: 600px));
+
+@theme static {
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
 
@@ -28,123 +42,96 @@
   --text-3xl: 3rem; /* 48 */
   --text-display: clamp(2.5rem, 5.6vw, 4.5rem); /* up to 72 */
 
-  --leading-none: 1;
   --leading-tight: 1.05;
   --leading-snug: 1.3;
-  --leading: 1.5;
+  --leading-normal: 1.5;
   --leading-relaxed: 1.6;
 
   --tracking-tight: -0.02em;
   --tracking-heading: -0.04em;
 
-  --weight-regular: 400;
-  --weight-medium: 500;
-  --weight-semibold: 600;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
 
-  /* --- space: 4px steps ---------------------------------------------------- */
-  --space-px: 1px;
-  --space-0-5: 0.125rem;
-  --space-1: 0.25rem;
-  --space-1-5: 0.375rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.25rem;
-  --space-6: 1.5rem;
-  --space-8: 2rem;
-  --space-10: 2.5rem;
-  --space-12: 3rem;
-  --space-16: 4rem;
-  --space-20: 5rem;
-  --space-24: 6rem;
-  --space-32: 8rem;
+  --spacing: 0.25rem;
+  --spacing-control-sm: 1.75rem;
+  --spacing-control: 2.25rem;
+  --spacing-control-lg: 2.75rem;
+  --spacing-sidebar: 15rem;
+  --spacing-topbar: 3.5rem; /* the shell's bar on narrow screens */
+  --spacing-page: 76rem;
+  --spacing-measure: 34rem;
 
-  /* --- sizes --------------------------------------------------------------- */
-  --control-sm: 1.75rem;
-  --control: 2.25rem;
-  --control-lg: 2.75rem;
-  --icon-xs: 0.75rem;
-  --icon-sm: 0.875rem;
-  --sidebar-width: 15rem;
-  --topbar-height: 3.5rem; /* the shell's bar on narrow screens */
-  --page-max: 76rem;
-  --measure: 34rem;
-
-  /* --- shape --------------------------------------------------------------- */
   --radius-xs: 4px;
   --radius-sm: 6px;
-  --radius: 8px;
+  --radius-md: 8px;
   --radius-button: 10px;
   --radius-lg: 12px;
   --radius-full: 999px;
-  --border-width: 1px;
 
-  /* --- motion -------------------------------------------------------------- */
-  --duration-fast: 120ms;
-  --duration: 180ms;
-  --duration-slow: 280ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: var(--ease-out);
 
-  --z-raised: 5;
-  --z-sticky: 20;
-  --z-overlay: 50;
-  --z-toast: 60;
-
-  /* --- color: dark ---------------------------------------------------------- */
-  --bg: #09090b;
-  --surface: #0f0f12; /* raised panels */
-  --surface-2: #141417; /* hover, insets */
-  --surface-3: #1b1b1f; /* pressed, selected */
-  --border: #1d1d20;
-  --border-strong: #2a2a2f;
-  --text: #fafafa;
-  --text-2: #a1a1aa;
-  --text-3: #82828c;
+  /* --- color: dark --- */
+  --color-bg: #09090b;
+  --color-surface: #0f0f12; /* raised panels */
+  --color-surface-2: #141417; /* hover, insets */
+  --color-surface-3: #1b1b1f; /* pressed, selected */
+  --color-line: #1d1d20;
+  --color-line-strong: #2a2a2f;
+  --color-fg: #fafafa;
+  --color-fg-2: #a1a1aa;
+  --color-fg-3: #82828c;
 
   /* Primary actions invert: light fill, dark text. */
-  --primary: #fafafa;
-  --primary-hover: #e4e4e7;
-  --on-primary: #09090b;
+  --color-primary: #fafafa;
+  --color-primary-hover: #e4e4e7;
+  --color-on-primary: #09090b;
 
   /* The one accent: the fire's ember orange. */
-  --accent: #f97432;
-  --accent-text: #fb8a52;
-  --accent-soft: rgba(249, 116, 50, 0.1);
-  --accent-border: rgba(249, 116, 50, 0.32);
-
+  --color-accent: #f97432;
+  --color-accent-text: #fb8a52;
+  --color-accent-soft: rgba(249, 116, 50, 0.1);
+  --color-accent-border: rgba(249, 116, 50, 0.32);
 
   /* Ontology node types (docs/graph-schema.md): small, muted identifying
      colors, used in the graph only. */
-  --node-workitem: #7d95c2;
-  --node-change: #7fa98a;
-  --node-message: #9d8cc0;
-  --node-person: #d4d4d8;
-  --node-decision: #c08a9e;
-  --node-conversation: #8d90c2;
-  --node-container: #8e8e98;
-  --node-module: #79aaa6;
-  --node-identity: #5a5a63;
-  --graph-edge: rgba(250, 250, 250, 0.09);
-  --graph-edge-strong: rgba(250, 250, 250, 0.6);
-  --graph-bg-dot: rgba(250, 250, 250, 0.05);
+  --color-node-workitem: #7d95c2;
+  --color-node-change: #7fa98a;
+  --color-node-message: #9d8cc0;
+  --color-node-person: #d4d4d8;
+  --color-node-decision: #c08a9e;
+  --color-node-conversation: #8d90c2;
+  --color-node-container: #8e8e98;
+  --color-node-module: #79aaa6;
+  --color-node-identity: #5a5a63;
+  --color-graph-edge: rgba(250, 250, 250, 0.09);
+  --color-graph-edge-strong: rgba(250, 250, 250, 0.6);
+  --color-graph-bg-dot: rgba(250, 250, 250, 0.05);
 
   /* Avatars: neutral, a few steps of grey picked from the name. */
-  --avatar-1: #27272a;
-  --avatar-2: #2e2e33;
-  --avatar-3: #343439;
-  --avatar-4: #2a2a30;
-  --avatar-5: #313136;
-  --avatar-6: #3a3a40;
-  --avatar-7: #29292e;
-  --avatar-8: #323238;
-  --avatar-text: #d4d4d8;
+  --color-avatar-1: #27272a;
+  --color-avatar-2: #2e2e33;
+  --color-avatar-3: #343439;
+  --color-avatar-4: #2a2a30;
+  --color-avatar-5: #313136;
+  --color-avatar-6: #3a3a40;
+  --color-avatar-7: #29292e;
+  --color-avatar-8: #323238;
+  --color-avatar-text: #d4d4d8;
 
-  --grid-line: rgba(250, 250, 250, 0.035);
-  --shadow-lg: 0 24px 64px -24px rgba(0, 0, 0, 0.8);
-  --scrim: rgba(0, 0, 0, 0.6);
+  --color-grid-line: rgba(250, 250, 250, 0.035);
+  --shadow-lg: var(--panel-shadow);
+  --panel-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.8);
+  --color-scrim: rgba(0, 0, 0, 0.6);
   --selection: rgba(249, 116, 50, 0.3);
-  --focus-ring-color: var(--accent);
+}
+
+:root {
+  color-scheme: dark;
 }
 
 /* Light: shoo-style off-white, the same roles. */
@@ -152,265 +139,263 @@
   :root {
     color-scheme: light;
 
-    --bg: #f7f7f5;
-    --surface: #ffffff;
-    --surface-2: #f2f2ef;
-    --surface-3: #eaeae6;
-    --border: #e5e5e1;
-    --border-strong: #d4d4cf;
-    --text: #09090b;
-    --text-2: #52525b;
-    --text-3: #64646c;
+    --color-bg: #f7f7f5;
+    --color-surface: #ffffff;
+    --color-surface-2: #f2f2ef;
+    --color-surface-3: #eaeae6;
+    --color-line: #e5e5e1;
+    --color-line-strong: #d4d4cf;
+    --color-fg: #09090b;
+    --color-fg-2: #52525b;
+    --color-fg-3: #64646c;
 
-    --primary: #09090b;
-    --primary-hover: #27272a;
-    --on-primary: #fafafa;
+    --color-primary: #09090b;
+    --color-primary-hover: #27272a;
+    --color-on-primary: #fafafa;
 
-    --accent: #e25a16;
-    --accent-text: #ab400b;
-    --accent-soft: rgba(226, 90, 22, 0.08);
-    --accent-border: rgba(226, 90, 22, 0.3);
+    --color-accent: #e25a16;
+    --color-accent-text: #ab400b;
+    --color-accent-soft: rgba(226, 90, 22, 0.08);
+    --color-accent-border: rgba(226, 90, 22, 0.3);
 
-    --node-workitem: #4f6a9c;
-    --node-change: #4f7d5b;
-    --node-message: #7563a0;
-    --node-person: #3f3f46;
-    --node-decision: #9a5a73;
-    --node-conversation: #5f62a0;
-    --node-container: #6b6b73;
-    --node-module: #3f7d78;
-    --node-identity: #a1a1aa;
-    --graph-edge: rgba(9, 9, 11, 0.1);
-    --graph-edge-strong: rgba(9, 9, 11, 0.6);
-    --graph-bg-dot: rgba(9, 9, 11, 0.07);
+    --color-node-workitem: #4f6a9c;
+    --color-node-change: #4f7d5b;
+    --color-node-message: #7563a0;
+    --color-node-person: #3f3f46;
+    --color-node-decision: #9a5a73;
+    --color-node-conversation: #5f62a0;
+    --color-node-container: #6b6b73;
+    --color-node-module: #3f7d78;
+    --color-node-identity: #a1a1aa;
+    --color-graph-edge: rgba(9, 9, 11, 0.1);
+    --color-graph-edge-strong: rgba(9, 9, 11, 0.6);
+    --color-graph-bg-dot: rgba(9, 9, 11, 0.07);
 
-    --avatar-1: #e4e4e7;
-    --avatar-2: #dedee2;
-    --avatar-3: #e8e8eb;
-    --avatar-4: #dcdce0;
-    --avatar-5: #e2e2e5;
-    --avatar-6: #d8d8dc;
-    --avatar-7: #e6e6e9;
-    --avatar-8: #dfdfe3;
-    --avatar-text: #3f3f46;
+    --color-avatar-1: #e4e4e7;
+    --color-avatar-2: #dedee2;
+    --color-avatar-3: #e8e8eb;
+    --color-avatar-4: #dcdce0;
+    --color-avatar-5: #e2e2e5;
+    --color-avatar-6: #d8d8dc;
+    --color-avatar-7: #e6e6e9;
+    --color-avatar-8: #dfdfe3;
+    --color-avatar-text: #3f3f46;
 
-    --grid-line: rgba(9, 9, 11, 0.04);
-    --shadow-lg: 0 24px 64px -24px rgba(9, 9, 11, 0.18);
-    --scrim: rgba(9, 9, 11, 0.24);
+    --color-grid-line: rgba(9, 9, 11, 0.04);
+    --panel-shadow: 0 24px 64px -24px rgba(9, 9, 11, 0.18);
+    --color-scrim: rgba(9, 9, 11, 0.24);
     --selection: rgba(226, 90, 22, 0.2);
   }
 }
 
 /* --- base --------------------------------------------------------------- */
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    @apply m-0 bg-bg font-sans text-base/normal text-fg;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply text-base/snug font-medium text-balance text-fg;
+  }
+
+  h1 {
+    @apply text-xl/tight tracking-heading;
+  }
+
+  h2 {
+    @apply tracking-tight;
+  }
+
+  ul,
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  code,
+  .mono {
+    @apply font-mono text-[0.92em] [font-variant-ligatures:none];
+  }
+
+  ::selection {
+    background: var(--selection);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
 }
 
-html,
-body {
-  height: 100%;
-}
+/* --- shared components -------------------------------------------------- */
 
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--text-base);
-  line-height: var(--leading);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-}
+@layer components {
+  .link {
+    @apply text-fg underline decoration-line-strong underline-offset-3 transition-[text-decoration-color] hover:decoration-current;
+  }
 
-h1,
-h2,
-h3,
-h4,
-p {
-  margin: 0;
-}
+  .visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
 
-h1,
-h2,
-h3 {
-  color: var(--text);
-  font-weight: var(--weight-medium);
-  text-wrap: balance;
-}
+  .muted {
+    @apply text-fg-2;
+  }
 
-h1 {
-  font-size: var(--text-xl);
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-heading);
-}
+  .subtle {
+    @apply text-fg-3;
+  }
 
-h2 {
-  font-size: var(--text-base);
-  line-height: var(--leading-snug);
-  letter-spacing: var(--tracking-tight);
-}
+  .icon {
+    @apply size-[1em] flex-none;
+  }
 
-h3 {
-  font-size: var(--text-base);
-  line-height: var(--leading-snug);
-}
+  .btn {
+    @apply inline-flex h-control cursor-pointer items-center justify-center gap-2 rounded-button border border-transparent px-4 py-0 text-base/none font-medium whitespace-nowrap no-underline transition-[background-color,border-color,color];
 
-a {
-  color: inherit;
-}
+    &:disabled,
+    &[aria-disabled="true"] {
+      @apply cursor-not-allowed opacity-45;
+    }
+  }
 
-a.link,
-.link {
-  color: var(--text);
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: 3px;
-  transition: text-decoration-color var(--duration-fast) var(--ease-out);
-}
+  .btn-primary {
+    @apply bg-primary font-semibold text-on-primary not-disabled:hover:bg-primary-hover;
+  }
 
-a.link:hover,
-.link:hover {
-  text-decoration-color: currentColor;
-}
+  .btn-secondary {
+    @apply border-line-strong bg-transparent text-fg not-disabled:hover:bg-surface-2;
+  }
 
-code,
-.mono {
-  font-family: var(--font-mono);
-  font-size: 0.92em;
-  font-variant-ligatures: none;
-}
+  .btn-ghost {
+    @apply bg-transparent text-fg-2 not-disabled:hover:bg-surface-2 not-disabled:hover:text-fg;
+  }
 
-::selection {
-  background: var(--selection);
-}
+  .btn-sm {
+    @apply h-control-sm rounded-md px-3 py-0 text-sm;
+  }
 
-:focus-visible {
-  outline: 2px solid var(--focus-ring-color);
-  outline-offset: 2px;
-}
+  .btn-lg {
+    @apply h-control-lg px-5 py-0;
+  }
 
-.visually-hidden {
-  position: absolute !important;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
+  .btn-block {
+    @apply w-full;
+  }
 
-.muted {
-  color: var(--text-2);
-}
+  .btn-icon {
+    @apply w-control p-0;
 
-.subtle {
-  color: var(--text-3);
-}
+    &.btn-sm {
+      @apply w-control-sm;
+    }
+  }
 
-.icon {
-  width: 1em;
-  height: 1em;
-  flex: none;
-}
+  .spinner {
+    @apply size-[1em] animate-[spin_0.7s_linear_infinite] rounded-[50%] border-2 border-current border-r-transparent;
+  }
 
-/* --- buttons ------------------------------------------------------------ */
+  .field {
+    @apply grid gap-2;
+  }
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  height: var(--control);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-button);
-  border: var(--border-width) solid transparent;
-  font: inherit;
-  font-size: var(--text-base);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-none);
-  white-space: nowrap;
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
-}
+  .field-label {
+    @apply text-sm font-medium text-fg;
+  }
 
-.btn:disabled,
-.btn[aria-disabled="true"] {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
+  .field-hint {
+    @apply text-xs text-fg-3;
+  }
 
-.btn-primary {
-  background: var(--primary);
-  color: var(--on-primary);
-  font-weight: var(--weight-semibold);
-}
+  .input {
+    @apply h-control-lg w-full rounded-button border border-line-strong bg-surface px-3 py-0 text-base text-fg transition-[border-color] placeholder:text-fg-3 [&[readonly]]:bg-surface-2 [&[readonly]]:text-fg-2 hover:border-fg-3 focus:border-accent focus:outline-none;
+  }
 
-.btn-primary:not(:disabled):hover {
-  background: var(--primary-hover);
-}
+  .input-wrap {
+    @apply relative;
 
-.btn-secondary {
-  background: transparent;
-  color: var(--text);
-  border-color: var(--border-strong);
-}
+    .input {
+      @apply pr-12;
+    }
 
-.btn-secondary:not(:disabled):hover {
-  background: var(--surface-2);
-}
+    .input-action {
+      @apply absolute top-1/2 right-2 transform-[translateY(-50%)];
+    }
+  }
 
-.btn-ghost {
-  background: transparent;
-  color: var(--text-2);
-}
+  .alert {
+    @apply flex items-start gap-2 rounded-button border border-line bg-surface p-3 text-sm text-fg-2 [&>svg]:mt-0.5;
+  }
 
-.btn-ghost:not(:disabled):hover {
-  background: var(--surface-2);
-  color: var(--text);
-}
+  .alert-error {
+    @apply border-accent-border bg-accent-soft text-accent-text;
+  }
 
-.btn-sm {
-  height: var(--control-sm);
-  padding: 0 var(--space-3);
-  font-size: var(--text-sm);
-  border-radius: var(--radius);
-}
+  /* Status text in a quiet bordered capsule. Neutral unless it is trouble. */
+  .badge {
+    @apply inline-flex h-5.5 items-center gap-1 rounded-sm border border-line px-2 py-0 text-xs/none font-medium whitespace-nowrap text-fg-2 no-underline [&_svg]:size-3;
+  }
 
-.btn-lg {
-  height: var(--control-lg);
-  padding: 0 var(--space-5);
-}
+  .badge-danger {
+    @apply border-accent-border text-accent-text;
+  }
 
-.btn-block {
-  width: 100%;
-}
+  .kbd {
+    @apply inline-grid h-5 min-w-5 place-items-center rounded-xs border border-line-strong px-1 py-0 font-mono text-2xs text-fg-3;
+  }
 
-.btn-icon {
-  width: var(--control);
-  padding: 0;
-}
+  .avatar {
+    background: var(--avatar, var(--color-avatar-1));
+    @apply inline-grid size-6 flex-none place-items-center rounded-[50%] text-[0.625rem] font-medium text-avatar-text select-none;
+  }
 
-.btn-icon.btn-sm {
-  width: var(--control-sm);
-}
-
-.spinner {
-  width: 1em;
-  height: 1em;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  animation: spin 0.7s linear infinite;
+  .avatar-sm {
+    @apply size-5 text-[0.5625rem];
+  }
 }
 
 @keyframes spin {
@@ -419,152 +404,77 @@ code,
   }
 }
 
-/* --- forms -------------------------------------------------------------- */
-
-.field {
-  display: grid;
-  gap: var(--space-2);
+/* The agent tabs' panel, the graph's detail panel and the toast, coming in. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
-.field-label {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--text);
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(0.75rem);
+  }
 }
 
-.field-hint {
-  font-size: var(--text-xs);
-  color: var(--text-3);
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0.75rem);
+  }
 }
 
-.input {
-  width: 100%;
-  height: var(--control-lg);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-button);
-  border: var(--border-width) solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-base);
-  transition: border-color var(--duration-fast) var(--ease-out);
+/* The landing's floating logo tiles, and the architecture figure's lines: drawn in, then pulsing. */
+@keyframes drift-y {
+  from {
+    transform: translate3d(0, -0.5rem, 0) rotate(var(--tilt, 0deg));
+  }
+  to {
+    transform: translate3d(0, 0.5rem, 0) rotate(calc(var(--tilt, 0deg) * -0.6));
+  }
 }
 
-.input::placeholder {
-  color: var(--text-3);
+@keyframes arch-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
-.input:hover {
-  border-color: var(--text-3);
+@keyframes arch-pulse {
+  0% {
+    stroke-dashoffset: 0.18;
+    opacity: 1;
+  }
+  22% {
+    stroke-dashoffset: -1;
+    opacity: 1;
+  }
+  23%,
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
 }
 
-.input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
+/* The fire (app/(auth)/flame.tsx), drawn low-res and scaled up pixelated, as on ember-ai.dev.
+   The drop shadow is a warm glow above the flames. The mask fades their tips into the panel. */
+@layer components {
+  .flame {
+    @apply pointer-events-none absolute bottom-0 left-0 h-[32%] w-full opacity-85 [image-rendering:pixelated];
+    filter: drop-shadow(0 -4px 18px rgba(249, 115, 22, 0.4));
+    mask-image: linear-gradient(to top, #000 40%, transparent 100%);
 
-.input[readonly] {
-  background: var(--surface-2);
-  color: var(--text-2);
-}
-
-.input-wrap {
-  position: relative;
-}
-
-.input-wrap .input {
-  padding-right: var(--space-12);
-}
-
-.input-wrap .input-action {
-  position: absolute;
-  right: var(--space-2);
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.alert {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
-  padding: var(--space-3);
-  border-radius: var(--radius-button);
-  font-size: var(--text-sm);
-  border: var(--border-width) solid var(--border);
-  background: var(--surface);
-  color: var(--text-2);
-}
-
-.alert > svg {
-  margin-top: var(--space-0-5);
-}
-
-.alert-error {
-  border-color: var(--accent-border);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
-/* Status text in a quiet bordered capsule. Neutral unless it is trouble. */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: 1.375rem;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-sm);
-  border: var(--border-width) solid var(--border);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-none);
-  white-space: nowrap;
-  color: var(--text-2);
-  text-decoration: none;
-}
-
-.badge svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
-}
-
-.badge-danger {
-  border-color: var(--accent-border);
-  color: var(--accent-text);
-}
-
-.kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.25rem;
-  height: 1.25rem;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-xs);
-  border: var(--border-width) solid var(--border-strong);
-  color: var(--text-3);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-}
-
-/* --- avatars ------------------------------------------------------------ */
-
-.avatar {
-  display: inline-grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  flex: none;
-  font-size: 0.625rem;
-  font-weight: var(--weight-medium);
-  color: var(--avatar-text);
-  background: var(--avatar, var(--avatar-1));
-  user-select: none;
-}
-
-.avatar-sm {
-  width: 1.25rem;
-  height: 1.25rem;
-  font-size: 0.5625rem;
+    /* On the light panel: multiplied in and brightened, so it reads as warm flame rather than smoke. */
+    @media (prefers-color-scheme: light) {
+      mix-blend-mode: multiply;
+      filter: brightness(1.55) saturate(1.15) drop-shadow(0 -4px 18px rgba(249, 115, 22, 0.22));
+      mask-image: linear-gradient(to top, #000 30%, transparent 80%);
+    }
+  }
 }
 
 /* Set by PauseOffscreen (components/story/in-view.tsx) while out of view. */

@@ -18,7 +18,13 @@ import { plainSlackText } from "../../lib/workspace/text.ts";
 import { ago, stamp } from "../../lib/workspace/time.ts";
 import type { SlackMessage } from "../../lib/workspace/types.ts";
 import { usePreview } from "./store.tsx";
-import styles from "./preview.module.css";
+
+const details = "flex flex-col gap-5 [&>*]:flex-none";
+const rowText = "grid min-w-0 flex-1 leading-snug";
+const rowSecondary = "truncate text-xs text-fg-3";
+const bubbleHead = "flex items-baseline gap-2 text-sm";
+const bubbleText = "text-sm wrap-anywhere text-fg-2";
+const controls = "flex flex-wrap items-end gap-2";
 
 type Open = (id: string) => void;
 
@@ -30,7 +36,7 @@ export function ItemDetails({ id, onOpen }: { id: string; onOpen: Open }) {
 
   if (!node) {
     return (
-      <div className={styles.details}>
+      <div className={details}>
         <p className="muted">This item isn&apos;t in your sources any more.</p>
       </div>
     );
@@ -38,22 +44,22 @@ export function ItemDetails({ id, onOpen }: { id: string; onOpen: Open }) {
   const Icon = TYPE_ICON[node.type];
 
   return (
-    <div className={styles.details}>
-      <div className={styles.kindRow}>
-        <span className={styles.kind} style={{ ["--c" as string]: TYPE_COLOR[node.type] }}>
+    <div className={details}>
+      <div className="flex items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs text-fg-2 [&_svg]:size-3.5 [&_svg]:text-(--c)" style={{ ["--c" as string]: TYPE_COLOR[node.type] }}>
           <Icon /> {NODE_TYPES[node.type].label}
         </span>
         {node.source && <SourceLogo source={node.source} size={16} />}
-        {node.subgraph && <code className={styles.subgraph}>{node.subgraph}</code>}
+        {node.subgraph && <code className="ml-auto text-2xs text-fg-3">{node.subgraph}</code>}
       </div>
-      <h2 className={styles.title}>{node.title}</h2>
-      <p className={styles.subtitle}>{node.subtitle}</p>
+      <h2 className="-mt-2 text-xl/tight font-medium tracking-heading">{node.title}</h2>
+      <p className="-mt-3 text-sm text-fg-2">{node.subtitle}</p>
 
       {related.map((insight) => (
         <InsightCallout key={insight.id} insight={insight} />
       ))}
 
-      {node.body && located?.type !== "message" && located?.type !== "thread" && <p className={styles.body}>{node.body}</p>}
+      {node.body && located?.type !== "message" && located?.type !== "thread" && <p className="rounded-button border border-line bg-bg p-3 text-sm/relaxed text-fg-2">{node.body}</p>}
 
       {located?.type === "issue" && <IssueSection issueKey={located.issue.key} onOpen={onOpen} />}
       {located?.type === "pr" && <ChangeSection id={located.id} onOpen={onOpen} />}
@@ -97,11 +103,11 @@ export function ItemDetails({ id, onOpen }: { id: string; onOpen: Open }) {
       )}
 
       {node.fields.length > 0 && (
-        <dl className={styles.fields}>
+        <dl className="m-0 overflow-hidden rounded-button border border-line">
           {node.fields.map((f) => (
-            <div key={f.label}>
-              <dt>{f.label}</dt>
-              <dd>{f.value}</dd>
+            <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 px-3 py-2 text-sm not-first:border-t not-first:border-t-line" key={f.label}>
+              <dt className="text-fg-3">{f.label}</dt>
+              <dd className="m-0 wrap-anywhere">{f.value}</dd>
             </div>
           ))}
         </dl>
@@ -109,8 +115,8 @@ export function ItemDetails({ id, onOpen }: { id: string; onOpen: Open }) {
 
       <Connections id={id} onOpen={onOpen} />
 
-      <div className={styles.footer}>
-        <span className={styles.footerNote}>Preview data. Changes stay in this browser.</span>
+      <div className="flex flex-wrap items-center gap-3 border-t border-t-line pt-4">
+        <span className="text-xs text-fg-3">Preview data. Changes stay in this browser.</span>
       </div>
     </div>
   );
@@ -120,13 +126,13 @@ export function ItemDetails({ id, onOpen }: { id: string; onOpen: Open }) {
 
 function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   return (
-    <section className={styles.section}>
-      <div className={styles.sectionHead}>
-        <h3>
-          {title} {count !== undefined && <span className="subtle">{count}</span>}
+    <section className="grid gap-2">
+      <div className="flex items-baseline justify-between">
+        <h3 className="text-sm font-medium">
+          {title} {count !== undefined && <span className="subtle ml-1 font-mono text-xs font-normal">{count}</span>}
         </h3>
       </div>
-      <div className={styles.sectionBody}>{children}</div>
+      <div className="grid overflow-hidden rounded-button border border-line bg-bg [&>*+*]:border-t [&>*+*]:border-t-line">{children}</div>
     </section>
   );
 }
@@ -137,13 +143,13 @@ function Row({ id, onOpen, secondary, meta }: { id: string; onOpen: Open; second
   const node = nodes.get(id);
   if (!node) return null;
   return (
-    <button type="button" className={styles.row} onClick={() => onOpen(id)}>
-      <span className={styles.dot} style={{ background: TYPE_COLOR[node.type] }} />
-      <span className={styles.rowText}>
-        <span className={styles.rowPrimary}>{node.type === "Message" ? node.body ?? node.title : node.title}</span>
-        <span className={styles.rowSecondary}>{secondary ?? node.subtitle}</span>
+    <button type="button" className="flex w-full cursor-pointer items-center gap-3 border-0! bg-transparent px-3 py-2 text-left text-fg transition-[background-color] hover:bg-surface-2 focus-visible:-outline-offset-2" onClick={() => onOpen(id)}>
+      <span className="size-1.5 flex-none rounded-[50%]" style={{ background: TYPE_COLOR[node.type] }} />
+      <span className={rowText}>
+        <span className="truncate text-sm">{node.type === "Message" ? node.body ?? node.title : node.title}</span>
+        <span className={rowSecondary}>{secondary ?? node.subtitle}</span>
       </span>
-      {meta && <span className={styles.rowMeta}>{meta}</span>}
+      {meta && <span className="flex-none font-mono text-2xs text-fg-3">{meta}</span>}
     </button>
   );
 }
@@ -161,10 +167,10 @@ function Rows({ title, count, ids, onOpen }: { title: string; count?: number; id
 function InsightCallout({ insight }: { insight: Insight }) {
   const { apply, dismiss } = usePreview();
   return (
-    <div className={styles.callout} data-severity={insight.severity}>
-      <p className={styles.calloutTitle}>{insight.title}</p>
-      <p className={styles.calloutText}>{insight.summary}</p>
-      <div className={styles.calloutActions}>
+    <div className="grid gap-1.5 rounded-button border border-line-strong bg-bg p-4 data-[severity=high]:border-accent-border" data-severity={insight.severity}>
+      <p className="font-medium">{insight.title}</p>
+      <p className="text-sm text-fg-2">{insight.summary}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
         {insight.actions.map((a) => (
           <button key={a.label} type="button" className="btn btn-secondary btn-sm" onClick={() => apply(a.edit, a.done)}>
             {a.label}
@@ -187,9 +193,9 @@ function Composer({ placeholder, button, onSend }: { placeholder: string; button
     setText("");
   };
   return (
-    <form className={styles.composer} onSubmit={submit}>
+    <form className="grid gap-2 p-3" onSubmit={submit}>
       <textarea
-        className="input"
+        className="input h-auto min-h-16 resize-y px-3 py-2 leading-normal"
         rows={2}
         value={text}
         placeholder={placeholder}
@@ -198,7 +204,7 @@ function Composer({ placeholder, button, onSend }: { placeholder: string; button
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(e);
         }}
       />
-      <button type="submit" className="btn btn-secondary btn-sm" disabled={!text.trim()}>
+      <button type="submit" className="btn btn-secondary btn-sm justify-self-end" disabled={!text.trim()}>
         {button}
       </button>
     </form>
@@ -210,20 +216,20 @@ function MessageBubble({ message, current, onOpen }: { message: SlackMessage; cu
   const name = personName(model, "slack", message.user);
   const text = plainSlackText(message.text, (uid) => model.byAccount.slack.get(uid)?.name);
   return (
-    <button type="button" className={styles.bubble} data-current={current} onClick={() => onOpen(nodeId.message(message.ts))}>
+    <button type="button" className="flex w-full cursor-pointer gap-3 border-0! bg-transparent p-3 text-left text-fg transition-[background-color] hover:bg-surface-2 focus-visible:-outline-offset-2 data-[current=true]:bg-surface-3" data-current={current} onClick={() => onOpen(nodeId.message(message.ts))}>
       <Avatar name={name} size="sm" />
-      <span className={styles.bubbleBody}>
-        <span className={styles.bubbleHead}>
-          <b>{name}</b>
-          <time className="subtle" title={stamp(message.at)}>
+      <span className="grid min-w-0 gap-0.5">
+        <span className={bubbleHead}>
+          <b className="font-medium">{name}</b>
+          <time className="subtle font-mono text-2xs" title={stamp(message.at)}>
             {ago(message.at, now)}
           </time>
         </span>
-        <span className={styles.bubbleText}>{text}</span>
+        <span className={bubbleText}>{text}</span>
         {message.reactions && (
-          <span className={styles.reactions}>
+          <span className="mt-1 flex gap-1.5 font-mono text-2xs text-fg-3">
             {message.reactions.map((r) => (
-              <span key={r.name}>
+              <span className="rounded-sm border border-line px-1.5" key={r.name}>
                 :{r.name}: {r.count}
               </span>
             ))}
@@ -261,11 +267,11 @@ function IssueSection({ issueKey, onOpen }: { issueKey: string; onOpen: Open }) 
 
   return (
     <>
-      <div className={styles.controls}>
-        <label className={styles.control}>
+      <div className={controls}>
+        <label className="grid gap-1 text-xs text-fg-2">
           <span>Status</span>
           <select
-            className="input"
+            className="input h-control-sm rounded-md px-2 py-0 text-sm"
             value={issue.status}
             onChange={(e) => apply({ kind: "issue_status", key: issue.key, to: e.target.value }, `Moved ${issue.key} to ${e.target.value}`)}
           >
@@ -292,7 +298,7 @@ function IssueSection({ issueKey, onOpen }: { issueKey: string; onOpen: Open }) 
       {children.length > 0 && <Rows title="Issues in this epic" count={children.length} ids={children.map((c) => nodeId.issue(c.key))} onOpen={onOpen} />}
 
       <Section title="Pull requests" count={prs.length}>
-        {prs.length ? prs.map((p) => <Row key={p} id={nodeId.change(p)} onOpen={onOpen} />) : <p className={styles.empty}>No pull request names {issue.key}.</p>}
+        {prs.length ? prs.map((p) => <Row key={p} id={nodeId.change(p)} onOpen={onOpen} />) : <p className="p-3 text-sm text-fg-3">No pull request names {issue.key}.</p>}
       </Section>
 
       {mentions.length > 0 && (
@@ -305,16 +311,16 @@ function IssueSection({ issueKey, onOpen }: { issueKey: string; onOpen: Open }) 
 
       <Section title="Comments" count={issue.comments?.length ?? 0}>
         {(issue.comments ?? []).map((c) => (
-          <div key={c.id} className={styles.comment}>
+          <div key={c.id} className="flex gap-3 p-3">
             <Avatar name={personName(model, "jira", c.author)} size="sm" />
             <div>
-              <p className={styles.bubbleHead}>
-                <b>{personName(model, "jira", c.author)}</b>
-                <time className="subtle" title={stamp(c.at)}>
+              <p className={bubbleHead}>
+                <b className="font-medium">{personName(model, "jira", c.author)}</b>
+                <time className="subtle font-mono text-2xs" title={stamp(c.at)}>
                   {ago(c.at, now)}
                 </time>
               </p>
-              <p className={styles.bubbleText}>{c.body}</p>
+              <p className={bubbleText}>{c.body}</p>
             </div>
           </div>
         ))}
@@ -336,7 +342,7 @@ function ChangeSection({ id, onOpen }: { id: string; onOpen: Open }) {
 
   return (
     <>
-      <div className={styles.controls}>
+      <div className={controls}>
         <span className={`badge ${pr.state === "merged" ? "badge-merged" : pr.state === "draft" ? "" : "badge-success"}`}>
           {pr.state === "merged" ? `Merged ${ago(pr.mergedAt!, now)}` : pr.state === "draft" ? "Draft" : pr.state === "closed" ? "Closed" : "Open"}
         </span>
@@ -352,17 +358,17 @@ function ChangeSection({ id, onOpen }: { id: string; onOpen: Open }) {
       </div>
 
       <Section title="Reviews" count={pr.reviews.length}>
-        {pr.reviews.length === 0 && <p className={styles.empty}>Nobody is reviewing yet.</p>}
+        {pr.reviews.length === 0 && <p className="p-3 text-sm text-fg-3">Nobody is reviewing yet.</p>}
         {pr.reviews.map((r) => {
           const person = model.byAccount.github.get(r.reviewer);
           const slackId = person?.accounts.slack;
           const label = { requested: "Review requested", approved: "Approved", changes_requested: "Changes requested", commented: "Commented" }[r.state];
           return (
-            <div key={r.reviewer} className={styles.review}>
+            <div key={r.reviewer} className="flex items-center gap-3 p-3">
               <Avatar name={person?.name ?? r.reviewer} size="sm" />
-              <span className={styles.rowText}>
-                <span className={styles.rowPrimary}>{person?.name ?? r.reviewer}</span>
-                <span className={styles.rowSecondary}>
+              <span className={rowText}>
+                <span className="truncate text-sm">{person?.name ?? r.reviewer}</span>
+                <span className={rowSecondary}>
                   {label}
                   {r.at ? ` · ${ago(r.at, now)}` : ""}
                 </span>
@@ -392,7 +398,7 @@ function ChangeSection({ id, onOpen }: { id: string; onOpen: Open }) {
         ))}
         {tickets.length === 0 && model.ws.jira && (
           <form
-            className={styles.inline}
+            className="flex gap-2 p-3"
             onSubmit={(e) => {
               e.preventDefault();
               if (!linkKey) return;
@@ -400,7 +406,7 @@ function ChangeSection({ id, onOpen }: { id: string; onOpen: Open }) {
               setLinkKey("");
             }}
           >
-            <select className="input" value={linkKey} onChange={(e) => setLinkKey(e.target.value)} aria-label="Ticket to link">
+            <select className="input h-control-sm min-w-0 flex-1 rounded-md px-2 py-0 text-sm" value={linkKey} onChange={(e) => setLinkKey(e.target.value)} aria-label="Ticket to link">
               <option value="">Link a ticket…</option>
               {candidates.map((i) => (
                 <option key={i.key} value={i.key}>
@@ -438,7 +444,7 @@ function ThreadSection({ message, current, onOpen }: { message: SlackMessage; cu
       <Section title={replies.length ? `Thread in #${channel?.name}` : `In #${channel?.name}`} count={replies.length ? replies.length + 1 : undefined}>
         <MessageBubble message={root} current={nodeId.message(root.ts) === current || nodeId.thread(root.ts) === current} onOpen={onOpen} />
         {replies.map((r) => (
-          <div key={r.ts} className={styles.reply}>
+          <div key={r.ts} className="pl-6">
             <MessageBubble message={r} current={nodeId.message(r.ts) === current} onOpen={onOpen} />
           </div>
         ))}
@@ -482,11 +488,11 @@ function PersonSection({ personId, onOpen }: { personId: string; onOpen: Open })
   return (
     <>
       <Section title="Accounts">
-        <div className={styles.accounts}>
+        <div className="flex flex-wrap gap-x-5 gap-y-2 p-3 font-mono text-xs">
           {(["github", "jira", "slack"] as const).map(
             (source) =>
               person.accounts[source] && (
-                <span key={source}>
+                <span className="inline-flex items-center gap-1.5" key={source}>
                   <SourceLogo source={source} size={14} /> {person.accounts[source]}
                 </span>
               ),
@@ -536,7 +542,7 @@ function DecisionSection({ ts, onOpen }: { ts: string; onOpen: Open }) {
             Record it on {k}
           </button>
         ))}
-        {d.recordedIn.length === 0 && unrecorded.length === 0 && <p className={styles.empty}>Not tied to a ticket.</p>}
+        {d.recordedIn.length === 0 && unrecorded.length === 0 && <p className="p-3 text-sm text-fg-3">Not tied to a ticket.</p>}
       </Section>
     </>
   );
@@ -553,17 +559,17 @@ function Connections({ id, onOpen }: { id: string; onOpen: Open }) {
     groups.set(k, [...(groups.get(k) ?? []), c]);
   }
   return (
-    <section className={styles.section}>
-      <button type="button" className={styles.disclosure} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span>All connections</span> <span className="subtle">{list.length}</span>
-        <span className={styles.chev} aria-hidden="true">
+    <section className="grid gap-2">
+      <button type="button" className="flex h-control w-full cursor-pointer items-center gap-2 rounded-button border border-line bg-transparent px-3 py-0 text-sm text-fg hover:bg-surface-2" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span>All connections</span> <span className="subtle font-mono text-xs">{list.length}</span>
+        <span className="ml-auto text-fg-3" aria-hidden="true">
           {open ? "−" : "+"}
         </span>
       </button>
       {open &&
         [...groups.entries()].map(([k, items]) => (
-          <div key={k} className={styles.connGroup}>
-            <p className={styles.connType}>{k}</p>
+          <div key={k} className="grid overflow-hidden rounded-button border border-line [&>*+*]:border-t [&>*+*]:border-t-line">
+            <p className="bg-bg px-3 py-2 font-mono text-2xs text-fg-3">{k}</p>
             {items.map((c) => (
               <Row key={c.edge.id} id={c.other} onOpen={onOpen} meta={c.edge.detail} secondary={nodes.get(c.other)?.subtitle} />
             ))}

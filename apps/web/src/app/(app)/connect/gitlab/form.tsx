@@ -7,7 +7,6 @@
 import { useActionState } from "react";
 import { BusyButton, Field, FormError } from "../../../../components/ui.tsx";
 import { ConnectFoot } from "../../settings/section.tsx";
-import styles from "../../settings/settings.module.css";
 import { addWebhookSigningToken, connectGitLab, type ConnectGitLabState, type SigningTokenState } from "./actions.ts";
 
 export interface Group {
@@ -41,7 +40,7 @@ export function ConnectGitLabForm(props: Common) {
   }
 
   return (
-    <form className={styles.form} action={action}>
+    <form className="grid gap-4 p-4" action={action}>
       <input type="hidden" name="organizationId" value={props.organizationId} />
       <Field label="Instance URL" hint="https://gitlab.com, or your self-managed instance's address.">
         <input
@@ -78,8 +77,8 @@ export function WebhookSteps({ organizationId, webhookUrl, triggers, group, coun
   const stored = state.status === "added" ? state.count : count;
 
   return (
-    <div className={styles.form}>
-      <ol className="field-hint">
+    <div className="grid gap-4 p-4">
+      <ol className="field-hint my-[1em] list-decimal pl-10">
         <li>
           In GitLab, open Settings, Webhooks, Add new webhook: on the group with Premium or Ultimate, or on each project to ingest on Free.
         </li>
@@ -91,7 +90,7 @@ export function WebhookSteps({ organizationId, webhookUrl, triggers, group, coun
         <li>Paste the signing token below. For another project&apos;s webhook, repeat.</li>
       </ol>
       {/* React resets the form once the action is done, so the token doesn't stay in the field */}
-      <form className={styles.form} action={action}>
+      <form className="grid gap-4 p-4" action={action}>
         <input type="hidden" name="organizationId" value={organizationId} />
         <input type="hidden" name="accountId" value={group.accountId} />
         <Field

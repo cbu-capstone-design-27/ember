@@ -10,8 +10,8 @@ import { requireOrganization } from "../../../../../lib/session.ts";
 import { readPick } from "../../../../connect/flow.ts";
 import { jira, verificationStore } from "../../../../connect/jira/flow.ts";
 import { keyRing } from "../../../../connect/server.ts";
-import { CheckRow, ConnectFoot, Section, SettingsPage } from "../../../settings/section.tsx";
-import styles from "../../../settings/settings.module.css";
+import { CheckRow, ConnectFoot, Empty, List, Section, SettingsPage } from "../../../settings/section.tsx";
+
 import { connectPickedSite } from "./actions.ts";
 
 export const metadata: Metadata = { title: "Connect Jira" };
@@ -27,27 +27,27 @@ export default async function PickJiraSitePage({ searchParams }: { searchParams:
     <SettingsPage title="Connect Jira">
       {!consent ? (
         <Section id="sites" title="Jira sites">
-          <p className={styles.empty}>
+          <Empty>
             This consent expired. <a href="/connect/jira">Connect Jira again</a> to see your sites.
-          </p>
+          </Empty>
         </Section>
       ) : (
         consent.sites.map((site) => (
           <Section key={site.cloudId} id={`site-${site.cloudId}`} title={site.name} hint={site.host}>
             {site.blocked ? (
-              <p className={styles.empty}>{site.blocked}</p>
+              <Empty>{site.blocked}</Empty>
             ) : (
               <form action={connectPickedSite}>
-                {none === site.cloudId && <FormError className={styles.notice}>Tick at least one project.</FormError>}
+                {none === site.cloudId && <FormError className="m-4">Tick at least one project.</FormError>}
                 <input type="hidden" name="site" value={site.cloudId} />
-                <ul className={styles.list} role="list">
+                <List>
                   {site.projects.map((project) => (
                     <CheckRow key={project.id} name="project" value={project.id} title={project.name} detail={project.key} />
                   ))}
-                </ul>
+                </List>
                 {site.more && <p className="field-hint">The site has more projects than this list shows.</p>}
                 <ConnectFoot
-                  className={styles.inline}
+                  className="p-4"
                   hint={`Ember receives changes to the ticked projects as ${consent.atlassian.displayName || "the Jira user who consented"}, and files them under ${usable?.organization.name}.`}
                 >
                   <button className="btn btn-primary" type="submit">

@@ -11,7 +11,6 @@ import { BarePage, Intro } from "../../../components/bare-page.tsx";
 import { getAuth } from "../../../lib/auth.ts";
 import { requireUser } from "../../../lib/session.ts";
 import { InvitationActions } from "../../organizations/forms.tsx";
-import styles from "../../organizations/organizations.module.css";
 
 export const metadata: Metadata = { title: "Invitation" };
 

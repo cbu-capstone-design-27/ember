@@ -11,7 +11,6 @@
 // screen and while the tab is visible; with reduced motion it draws one frame.
 
 import { useEffect, useRef } from "react";
-import styles from "./story.module.css";
 
 // The fire's grid: flame.tsx draws ROWS rows over its canvas height, and
 // round(ROWS * width / height) columns across it.
@@ -165,5 +164,5 @@ export function Embers({ fire, toTop = false, className }: { fire: number; toTop
     };
   }, [fire, toTop]);
 
-  return <canvas ref={ref} className={`${styles.embers} ${className ?? ""}`} aria-hidden="true" />;
+  return <canvas ref={ref} className={`pointer-events-none absolute bottom-0 left-0 size-full [image-rendering:pixelated] ${className ?? ""}`} aria-hidden="true" />;
 }

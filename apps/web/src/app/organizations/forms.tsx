@@ -9,7 +9,6 @@ import { authClient } from "../../lib/auth-client.ts";
 import { authErrorMessage } from "../../lib/auth-errors.ts";
 import { slugFromName, tenantProblem, TENANT_MAX_LENGTH } from "../../lib/tenant.ts";
 import { BusyButton, Field, FormError } from "../../components/ui.tsx";
-import styles from "./organizations.module.css";
 
 export function CreateOrganizationForm() {
   const router = useRouter();
@@ -37,7 +36,7 @@ export function CreateOrganizationForm() {
   }
 
   return (
-    <form className={styles.form} onSubmit={onSubmit}>
+    <form className="grid gap-4 p-4" onSubmit={onSubmit}>
       <Field label="Name">
         <input
           className="input"
@@ -73,7 +72,7 @@ export function CreateOrganizationForm() {
         />
       </Field>
       <FormError>{error}</FormError>
-      <div className={styles.actions}>
+      <div className="flex justify-end">
         <BusyButton busy={busy} className="btn btn-primary" type="submit" disabled={busy || !name.trim() || !slug || slugError !== null}>
           Create organization
         </BusyButton>
@@ -102,7 +101,7 @@ export function InvitationActions({ invitationId }: { invitationId: string }) {
   }
 
   return (
-    <div className={styles.decision}>
+    <div className="flex flex-wrap items-center justify-end gap-2">
       <FormError>{error}</FormError>
       <BusyButton busy={busy === "decline"} className="btn btn-secondary btn-sm" type="button" disabled={busy !== null} onClick={() => decide("decline")}>
         Decline

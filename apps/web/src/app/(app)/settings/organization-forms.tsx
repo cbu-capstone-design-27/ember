@@ -9,10 +9,11 @@ import { useState, type FormEvent } from "react";
 import { authClient } from "../../../lib/auth-client.ts";
 import { authErrorMessage } from "../../../lib/auth-errors.ts";
 import { tenantProblem, TENANT_MAX_LENGTH } from "../../../lib/tenant.ts";
-import { ListRow } from "./section.tsx";
+import { Empty, List, ListRow } from "./section.tsx";
 import { linkOrganizationTenant } from "./actions.ts";
 import { BusyButton, Field, FormError, StatusLine, type Status } from "../../../components/ui.tsx";
-import styles from "./settings.module.css";
+
+const formActions = "flex items-center justify-end gap-4";
 
 function inviteLink(id: string) {
   return `${window.location.origin}/invite/${id}`;
@@ -63,8 +64,8 @@ export function InviteForm({ organizationId }: { organizationId: string }) {
   }
 
   return (
-    <form className={styles.form} onSubmit={onSubmit}>
-      <div className={styles.inviteRow}>
+    <form className="grid gap-4 p-4" onSubmit={onSubmit}>
+      <div className="grid grid-cols-[minmax(0,1fr)_10rem] gap-4 max-600:grid-cols-1">
         <Field label="Email">
           <input
             className="input"
@@ -93,8 +94,8 @@ export function InviteForm({ organizationId }: { organizationId: string }) {
           <input className="input" value={link.url} readOnly onFocus={(e) => e.target.select()} />
         </Field>
       )}
-      <div className={styles.formActions}>
-        <span className="field-hint">Admins can invite people too. Members can&apos;t.</span>
+      <div className={formActions}>
+        <span className="field-hint mr-auto">Admins can invite people too. Members can&apos;t.</span>
         <BusyButton busy={busy} className="btn btn-primary" type="submit" disabled={busy || !email.trim()}>
           Create invite
         </BusyButton>
@@ -117,14 +118,14 @@ export function InvitationList({ invitations }: { invitations: Array<{ id: strin
     router.refresh();
   }
 
-  if (invitations.length === 0) return <p className={styles.empty}>No open invites.</p>;
+  if (invitations.length === 0) return <Empty>No open invites.</Empty>;
   return (
     <>
-      <FormError className={styles.listAlert}>{error}</FormError>
-      <ul className={styles.list} role="list">
+      <FormError className="mx-4 mt-0 mb-4">{error}</FormError>
+      <List>
         {invitations.map((invite) => (
           <ListRow key={invite.id} title={invite.email} detail={<>{invite.role} · expires {invite.expires}</>}>
-            <div className={styles.listActions}>
+            <div className="flex gap-1">
               <CopyLinkButton invitationId={invite.id} />
               <BusyButton busy={busy === invite.id} type="button" className="btn btn-ghost btn-sm" disabled={busy !== null} onClick={() => revoke(invite.id)}>
                 Revoke
@@ -132,7 +133,7 @@ export function InvitationList({ invitations }: { invitations: Array<{ id: strin
             </div>
           </ListRow>
         ))}
-      </ul>
+      </List>
     </>
   );
 }
@@ -156,7 +157,7 @@ export function TenantLinkForm({ organizationId, tenant }: { organizationId: str
   }
 
   return (
-    <form className={styles.form} onSubmit={onSubmit}>
+    <form className="grid gap-4 p-4" onSubmit={onSubmit}>
       <Field
         label="Tenant"
         hintId="tenant-hint"
@@ -175,7 +176,7 @@ export function TenantLinkForm({ organizationId, tenant }: { organizationId: str
         />
       </Field>
       <StatusLine status={status} />
-      <div className={styles.formActions}>
+      <div className={formActions}>
         <BusyButton busy={busy} className="btn btn-primary" type="submit" disabled={busy || !value || value === tenant || problem !== null}>
           Link tenant
         </BusyButton>

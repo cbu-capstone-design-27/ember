@@ -7,7 +7,6 @@ import { PasswordInput, passwordScore, SCORE_COLORS, SCORE_LABELS } from "../../
 import { authClient } from "../../../lib/auth-client.ts";
 import { authErrorMessage } from "../../../lib/auth-errors.ts";
 import { BusyButton, Field, FormError } from "../../../components/ui.tsx";
-import styles from "../auth.module.css";
 import { Steps } from "../steps.tsx";
 
 const MIN_PASSWORD_LENGTH = 8; // matches lib/auth.ts
@@ -48,11 +47,11 @@ export function SignupForm({ next, loginHref }: { next: string; loginHref: strin
   return (
     <>
       {onboardingNext && <Steps current={1} />}
-      <div className={styles.heading}>
+      <div className="mb-8 grid gap-3">
         <h1>Create your account</h1>
-        {!onboardingNext && <p>Then you&apos;ll go back to where you left off.</p>}
+        {!onboardingNext && <p className="text-sm text-fg-2">Then you&apos;ll go back to where you left off.</p>}
       </div>
-      <form className={styles.form} onSubmit={onSubmit}>
+      <form className="grid gap-4" onSubmit={onSubmit}>
         <Field label="Full name">
           <input className="input" name="name" autoComplete="name" placeholder="Ada Lovelace" required autoFocus maxLength={120} />
         </Field>
@@ -73,11 +72,11 @@ export function SignupForm({ next, loginHref }: { next: string; loginHref: strin
             onChange={(e) => setPassword(e.target.value)}
             aria-describedby="password-hint"
           />
-          <div className={styles.strength} aria-hidden={password.length === 0}>
+          <div className="mt-0.5 grid grid-cols-[repeat(4,1fr)_auto] items-center gap-1" aria-hidden={password.length === 0}>
             {[1, 2, 3, 4].map((n) => (
-              <span key={n} className={styles.strengthBar} style={{ background: score >= n ? SCORE_COLORS[score] : undefined }} />
+              <span key={n} className="h-0.5 rounded-full bg-surface-3 transition-[background-color] duration-180" style={{ background: score >= n ? SCORE_COLORS[score] : undefined }} />
             ))}
-            <span className={styles.strengthLabel}>{password ? SCORE_LABELS[score] : ""}</span>
+            <span className="ml-2 min-w-18 text-right text-xs text-fg-3">{password ? SCORE_LABELS[score] : ""}</span>
           </div>
           <span id="password-hint" className="field-hint">
             At least {MIN_PASSWORD_LENGTH} characters. Length beats symbols.
@@ -93,11 +92,11 @@ export function SignupForm({ next, loginHref }: { next: string; loginHref: strin
               )}
           </FormError>
         )}
-        <BusyButton busy={busy} type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
+        <BusyButton busy={busy} type="submit" className="btn btn-primary btn-lg btn-block mt-2" disabled={busy}>
           {busy ? "Creating your account…" : "Continue"}
         </BusyButton>
       </form>
-      <p className={styles.switch}>
+      <p className="mt-6 text-sm text-fg-2">
         Already have an account?{" "}
         <Link className="link" href={loginHref}>
           Log in

@@ -1,0 +1,69 @@
+/* The graph canvas's nodes and edge labels: one SVG whose elements restyle each other. */
+
+.graph-node {
+  @apply cursor-pointer transition-[opacity] duration-180;
+}
+
+/* Major nodes: a paper disc ringed in the type's color, its glyph inside.
+   Minor nodes (messages, identities): a small solid dot. */
+.graph-dot {
+  @apply fill-surface stroke-(--c) stroke-[1.25] transition-[stroke-width];
+
+  &[data-state="draft"] {
+    stroke-dasharray: 3 2.2;
+  }
+
+  /* Finished work fills in. */
+  &[data-state="done"],
+  &[data-state="merged"] {
+    fill: color-mix(in srgb, var(--c) 18%, var(--color-surface));
+  }
+
+  .graph-node.minor & {
+    @apply fill-(--c) stroke-bg stroke-[1.5];
+  }
+
+  .graph-node:hover &,
+  .selected & {
+    stroke-width: 2.25;
+  }
+}
+
+.graph-halo {
+  @apply fill-none stroke-(--c) stroke-1 opacity-0 transition-[opacity] duration-180;
+
+  .graph-node:hover & {
+    opacity: 0.35;
+  }
+
+  .selected & {
+    opacity: 0.9;
+  }
+}
+
+/* Text drawn over edges: an outline in the ground color keeps it readable. */
+.graph-label,
+.graph-edge-label,
+.graph-hull-label {
+  @apply fill-fg-2 stroke-bg stroke-[3.5px] [paint-order:stroke] [stroke-linejoin:round] [text-anchor:middle];
+}
+
+.graph-label {
+  @apply pointer-events-none text-[0.625rem] font-medium;
+
+  .graph-node.minor &,
+  [data-zoom="far"] .graph-node:not(.lit):not(.selected) & {
+    display: none;
+  }
+
+  [data-zoom="near"] .graph-node.minor &,
+  .graph-node.minor.lit &,
+  .graph-node.minor.selected & {
+    display: inline;
+  }
+
+  .lit &,
+  .selected & {
+    @apply fill-fg font-semibold;
+  }
+}

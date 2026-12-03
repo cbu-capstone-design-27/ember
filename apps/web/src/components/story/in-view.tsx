@@ -52,7 +52,7 @@ export function useStory(durations: number[]) {
 
 /**
  * A wrapper whose CSS animations pause while it is off screen
- * (`data-paused` → `animation-play-state: paused` in story.module.css).
+ * (`data-paused` → `animation-play-state: paused` in globals.css).
  */
 export function PauseOffscreen({ className, children }: { className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);

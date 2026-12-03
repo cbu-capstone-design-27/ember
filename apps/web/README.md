@@ -414,5 +414,5 @@ CI runs them against a Postgres service container with the ingestion migrations 
 
 - Owns only the UI and the web app's auth. Shared logic that a second consumer needs moves to `packages/` (see `packages/README.md`).
 - API calls are same-origin and relative, and nothing loads from a CDN (icons and source marks are inline SVG, and the fonts, Geist and Geist Mono, are files in `src/app/fonts/` served through `next/font/local`), so the future Electron shell can load the app unchanged and offline.
-- Styling is plain CSS: design tokens (color for both themes, type and spacing scales, radii, shadows, motion) and shared pieces in `src/app/globals.css`, one CSS module per page or component. Modules use the tokens, not raw values, so both themes stay in step.
+- Styling is Tailwind CSS v4, through `postcss.config.mjs`. `src/app/globals.css` holds the theme (color for both themes, type and spacing scales, radii, motion), the base styles and the shared classes (`btn`, `input`, `alert`). Tailwind's default theme and reset are left out, so utilities name Ember's tokens, not raw values, and both themes stay in step. Rules utilities can't say simply stay plain CSS: the fire, the keyframes, and the two graphs (`app/(app)/graph/canvas.css`, `components/story/mini-graph.css`).
 - The graph layout uses `d3-force`. Everything else on the page is React and SVG.

@@ -142,7 +142,7 @@ export function searchPreview(question: string, k = 3, order: SearchHit["kind"][
 }
 
 // The layout works in units of the drawing's height, then converts to percent
-// of a 16:10 box (graph.module.css). Ring 1 is a slightly wide ellipse; each
+// of a 16:10 box (mini-graph.css). Ring 1 is a slightly wide ellipse; each
 // outer node sits a fixed distance out from its parent, so every outer edge is
 // the same length.
 const ASPECT = 16 / 10;

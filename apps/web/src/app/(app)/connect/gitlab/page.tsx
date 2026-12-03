@@ -11,8 +11,8 @@ import { gitlabConnectConfig, signingTokenCount, SOURCE, WEBHOOK_TRIGGERS } from
 import { canConnectSources } from "../../../../lib/organizations.ts";
 import { requireOrganization } from "../../../../lib/session.ts";
 import { ingestionPool, keyRing } from "../../../connect/server.ts";
-import { Section, SettingsPage } from "../../settings/section.tsx";
-import styles from "../../settings/settings.module.css";
+import { Empty, Section, SettingsPage } from "../../settings/section.tsx";
+
 import { ConnectGitLabForm, WebhookSteps } from "./form.tsx";
 
 export const metadata: Metadata = { title: "Connect GitLab" };
@@ -29,13 +29,13 @@ export default async function ConnectGitLabPage({ searchParams }: { searchParams
 
   let body: ReactNode;
   if (!canConnectSources(org.role)) {
-    body = <p className={styles.empty}>Only owners and admins of {org.name} can connect sources.</p>;
+    body = <Empty>Only owners and admins of {org.name} can connect sources.</Empty>;
   } else if (!ready) {
     body = (
-      <p className={styles.empty}>
+      <Empty>
         Connecting GitLab needs{" "}
         {pool ? "intake's address and both key rings (GITLAB_WEBHOOK_URL, SOURCE_CREDENTIALS_API_KEYS, SOURCE_CREDENTIALS_WEBHOOK_KEYS)" : "the Postgres database ingestion uses"}.
-      </p>
+      </Empty>
     );
   } else if (typeof account === "string") {
     // Only a connected group of this organization: the URL is the browser's
@@ -45,9 +45,9 @@ export default async function ConnectGitLabPage({ searchParams }: { searchParams
       connection && count !== null ? (
         <WebhookSteps {...common} group={{ accountId: connection.accountId, label: connection.label ?? connection.accountId }} count={count} />
       ) : (
-        <p className={styles.empty}>
+        <Empty>
           That group isn&apos;t connected to {org.name}. <Link href="/connect/gitlab">Connect GitLab</Link>.
-        </p>
+        </Empty>
       );
   } else {
     body = <ConnectGitLabForm {...common} />;

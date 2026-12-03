@@ -15,15 +15,15 @@ import {
 } from "./icons.tsx";
 
 export const TYPE_COLOR: Record<NodeType, string> = {
-  WorkItem: "var(--node-workitem)",
-  Change: "var(--node-change)",
-  Message: "var(--node-message)",
-  Person: "var(--node-person)",
-  Decision: "var(--node-decision)",
-  Conversation: "var(--node-conversation)",
-  Container: "var(--node-container)",
-  Module: "var(--node-module)",
-  Identity: "var(--node-identity)",
+  WorkItem: "var(--color-node-workitem)",
+  Change: "var(--color-node-change)",
+  Message: "var(--color-node-message)",
+  Person: "var(--color-node-person)",
+  Decision: "var(--color-node-decision)",
+  Conversation: "var(--color-node-conversation)",
+  Container: "var(--color-node-container)",
+  Module: "var(--color-node-module)",
+  Identity: "var(--color-node-identity)",
 };
 
 export const TYPE_ICON: Record<NodeType, typeof UserIcon> = {
