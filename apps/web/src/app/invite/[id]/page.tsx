@@ -7,13 +7,10 @@ import { isAPIError } from "better-auth/api";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { Wordmark } from "../../../components/brand.tsx";
-import { SignOutButton } from "../../../components/nav.tsx";
+import { BarePage, Intro } from "../../../components/bare-page.tsx";
 import { getAuth } from "../../../lib/auth.ts";
 import { requireUser } from "../../../lib/session.ts";
-import shell from "../../onboarding/onboarding.module.css";
 import { InvitationActions } from "../../organizations/forms.tsx";
-import styles from "../../organizations/organizations.module.css";
 
 export const metadata: Metadata = { title: "Invitation" };
 
@@ -38,47 +35,28 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
   const invite = await findInvitation(id);
 
   return (
-    <div className={shell.page}>
-      <header className={shell.header}>
-        <Link href="/" aria-label="Ember home" className={shell.brand}>
-          <Wordmark size={20} />
-        </Link>
-        <div className={shell.headerActions}>
-          <SignOutButton />
-        </div>
-      </header>
-      <main className={shell.main}>
-        {invite.state === "open" ? (
-          <>
-            <div className={shell.intro}>
-              <h1>Join {invite.organizationName}</h1>
-              <p>
-                {invite.inviterEmail} invited you to join as {invite.role === "admin" ? "an admin" : `a ${invite.role}`}.
-              </p>
-            </div>
-            <InvitationActions invitationId={id} />
-          </>
-        ) : invite.state === "not-yours" ? (
-          <div className={shell.intro}>
-            <h1>This invite is for someone else</h1>
-            <p>
-              You&apos;re logged in as <b>{user.email}</b>, and the invite was sent to a different email. Log out and log in
-              with the invited one.
-            </p>
-          </div>
-        ) : (
-          <div className={shell.intro}>
-            <h1>This invite no longer works</h1>
-            <p>
-              It was revoked, has expired, or was already used. Ask whoever sent it for a new one, or see{" "}
-              <Link className="link" href="/organizations">
-                your organizations
-              </Link>
-              .
-            </p>
-          </div>
-        )}
-      </main>
-    </div>
+    <BarePage>
+      {invite.state === "open" ? (
+        <>
+          <Intro title={<>Join {invite.organizationName}</>}>
+            {invite.inviterEmail} invited you to join as {invite.role === "admin" ? "an admin" : `a ${invite.role}`}.
+          </Intro>
+          <InvitationActions invitationId={id} />
+        </>
+      ) : invite.state === "not-yours" ? (
+        <Intro title="This invite is for someone else">
+          You&apos;re logged in as <b>{user.email}</b>, and the invite was sent to a different email. Log out and log in
+          with the invited one.
+        </Intro>
+      ) : (
+        <Intro title="This invite no longer works">
+          It was revoked, has expired, or was already used. Ask whoever sent it for a new one, or see{" "}
+          <Link className="link" href="/organizations">
+            your organizations
+          </Link>
+          .
+        </Intro>
+      )}
+    </BarePage>
   );
 }

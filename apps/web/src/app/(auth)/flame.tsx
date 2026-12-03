@@ -15,7 +15,6 @@
 // - colors run deep red, orange, amber, yellow, to a pale core at the base
 
 import { useEffect, useRef } from "react";
-import styles from "./auth.module.css";
 
 const ROWS = 80;
 const FRAME_MS = 40; // ~25 fps
@@ -203,5 +202,5 @@ export function Flame() {
     };
   }, []);
 
-  return <canvas ref={canvasRef} className={styles.flame} aria-hidden="true" />;
+  return <canvas ref={canvasRef} className="flame" aria-hidden="true" />;
 }

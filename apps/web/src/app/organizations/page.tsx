@@ -5,104 +5,91 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Wordmark } from "../../components/brand.tsx";
-import { SignOutButton } from "../../components/nav.tsx";
+import type { ReactNode } from "react";
+import { BarePage, Intro } from "../../components/bare-page.tsx";
 import { getAuth } from "../../lib/auth.ts";
 import { invitationsFor } from "../../lib/organizations.ts";
 import { getCurrentOrganizations, requireUser } from "../../lib/session.ts";
-import shell from "../onboarding/onboarding.module.css";
 import { CreateOrganizationForm, InvitationActions, OpenOrganizationButton } from "./forms.tsx";
-import styles from "./organizations.module.css";
 
 export const metadata: Metadata = { title: "Organizations" };
 
 const DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+function Panel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-lg border border-line bg-surface" aria-labelledby={id}>
+      <div className="flex h-control-lg items-center border-b border-b-line px-4">
+        <h2 className="text-sm font-medium" id={id}>{title}</h2>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Row({ title, detail, children }: { title: string; detail: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex items-center justify-between gap-4 px-4 py-3 not-first:border-t not-first:border-t-line">
+      <div className="grid min-w-0 gap-0.5 text-sm">
+        <b>{title}</b>
+        <span className="text-xs text-fg-3">{detail}</span>
+      </div>
+      {children}
+    </li>
+  );
+}
 
 export default async function OrganizationsPage() {
   const user = await requireUser("/organizations");
   const [{ memberships }, invitations] = await Promise.all([getCurrentOrganizations(), invitationsFor(getAuth(), user.email)]);
 
   return (
-    <div className={shell.page}>
-      <header className={shell.header}>
-        <Link href="/" aria-label="Ember home" className={shell.brand}>
-          <Wordmark size={20} />
+    <BarePage
+      action={
+        <Link href="/dashboard" className="btn btn-ghost btn-sm">
+          Back to the dashboard
         </Link>
-        <div className={shell.headerActions}>
-          <Link href="/dashboard" className="btn btn-ghost btn-sm">
-            Back to the dashboard
-          </Link>
-          <SignOutButton />
-        </div>
-      </header>
-      <main className={shell.main}>
-        <div className={shell.intro}>
-          <h1>Organizations</h1>
-          <p>
-            An organization is a project your team works on together: its members see the same tickets, pull requests and
-            discussions. You can belong to several.
-          </p>
-        </div>
+      }
+    >
+      <Intro title="Organizations">
+        An organization is a project your team works on together: its members see the same tickets, pull requests and
+        discussions. You can belong to several.
+      </Intro>
 
-        <div className={styles.panels}>
-          {invitations.length > 0 && (
-            <section className={styles.panel} aria-labelledby="invites">
-              <div className={styles.panelHead}>
-                <h2 id="invites">Invitations</h2>
-              </div>
-              <ul className={styles.rows} role="list">
-                {invitations.map((invite) => (
-                  <li key={invite.id} className={styles.row}>
-                    <div className={styles.rowText}>
-                      <b>{invite.organizationName ?? "An organization"}</b>
-                      <span>
-                        As {invite.role}. Expires {DATE.format(invite.expiresAt)}.
-                      </span>
-                    </div>
-                    <InvitationActions invitationId={invite.id} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <section className={styles.panel} aria-labelledby="yours">
-            <div className={styles.panelHead}>
-              <h2 id="yours">Your organizations</h2>
-            </div>
-            <ul className={styles.rows} role="list">
-              {memberships.map((org) => (
-                <li key={org.id} className={styles.row}>
-                  <div className={styles.rowText}>
-                    <b>{org.name}</b>
-                    <span>
-                      {org.slug} · {org.role}
-                    </span>
-                  </div>
-                  <OpenOrganizationButton organizationId={org.id} />
-                </li>
+      <div className="grid gap-6">
+        {invitations.length > 0 && (
+          <Panel id="invites" title="Invitations">
+            <ul className="grid" role="list">
+              {invitations.map((invite) => (
+                <Row key={invite.id} title={invite.organizationName ?? "An organization"} detail={<>As {invite.role}. Expires {DATE.format(invite.expiresAt)}.</>}>
+                  <InvitationActions invitationId={invite.id} />
+                </Row>
               ))}
             </ul>
-          </section>
+          </Panel>
+        )}
 
-          <section className={styles.panel} aria-labelledby="create">
-            <div className={styles.panelHead}>
-              <h2 id="create">Create an organization</h2>
-            </div>
-            <CreateOrganizationForm />
-          </section>
+        <Panel id="yours" title="Your organizations">
+          <ul className="grid" role="list">
+            {memberships.map((org) => (
+              <Row key={org.id} title={org.name} detail={<>{org.slug} · {org.role}</>}>
+                <OpenOrganizationButton organizationId={org.id} />
+              </Row>
+            ))}
+          </ul>
+        </Panel>
 
-          <section className={styles.panel} aria-labelledby="join">
-            <div className={styles.panelHead}>
-              <h2 id="join">Join an organization</h2>
-            </div>
-            <p className={styles.note}>
-              Ask one of its owners or admins to invite <b>{user.email}</b>. The invite shows up here, or open the link
-              they send you.
-            </p>
-          </section>
-        </div>
-      </main>
-    </div>
+        <Panel id="create" title="Create an organization">
+          <CreateOrganizationForm />
+        </Panel>
+
+        <Panel id="join" title="Join an organization">
+          <p className="p-4 text-sm text-fg-2">
+            Ask one of its owners or admins to invite <b className="font-medium text-fg">{user.email}</b>. The invite shows up here, or open the link
+            they send you.
+          </p>
+        </Panel>
+      </div>
+    </BarePage>
   );
 }

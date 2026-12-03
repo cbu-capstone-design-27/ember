@@ -4,9 +4,9 @@
 // token, then paste the signing token GitLab generated for each webhook the
 // owner adds. Neither token is shown again once submitted.
 
-import Link from "next/link";
 import { useActionState } from "react";
-import styles from "../../settings/settings.module.css";
+import { BusyButton, Field, FormError } from "../../../../components/ui.tsx";
+import { ConnectFoot } from "../../settings/section.tsx";
 import { addWebhookSigningToken, connectGitLab, type ConnectGitLabState, type SigningTokenState } from "./actions.ts";
 
 export interface Group {
@@ -40,10 +40,9 @@ export function ConnectGitLabForm(props: Common) {
   }
 
   return (
-    <form className={styles.form} action={action}>
+    <form className="grid gap-4 p-4" action={action}>
       <input type="hidden" name="organizationId" value={props.organizationId} />
-      <label className="field">
-        <span className="field-label">Instance URL</span>
+      <Field label="Instance URL" hint="https://gitlab.com, or your self-managed instance's address.">
         <input
           className="input"
           name="instance"
@@ -52,35 +51,22 @@ export function ConnectGitLabForm(props: Common) {
           required
           autoComplete="off"
         />
-        <span className="field-hint">https://gitlab.com, or your self-managed instance&apos;s address.</span>
-      </label>
-      <label className="field">
-        <span className="field-label">Top-level group</span>
+      </Field>
+      <Field label="Top-level group" hint={<>Its path, as in gitlab.com/acme. Every project under it is filed under {props.organizationName}.</>}>
         <input className="input" name="group" defaultValue={state.status === "error" ? state.group : ""} placeholder="acme" required autoComplete="off" />
-        <span className="field-hint">Its path, as in gitlab.com/acme. Every project under it is filed under {props.organizationName}.</span>
-      </label>
-      <label className="field">
-        <span className="field-label">Access token</span>
+      </Field>
+      <Field
+        label="Access token"
+        hint="The read_api scope only, with the Reporter role or above. On Premium or Ultimate, a group access token (the group's Settings, Access tokens). On Free, a personal access token of a group member, ideally one kept for integrations."
+      >
         <input className="input" name="token" type="password" required autoComplete="off" spellCheck={false} />
-        <span className="field-hint">
-          The read_api scope only, with the Reporter role or above. On Premium or Ultimate, a group access token (the group&apos;s Settings, Access
-          tokens). On Free, a personal access token of a group member, ideally one kept for integrations.
-        </span>
-      </label>
-      {state.status === "error" && (
-        <p className="alert alert-error" role="alert">
-          {state.text}
-        </p>
-      )}
-      <div className={styles.formActions}>
-        <Link className="btn btn-ghost" href="/settings#connections">
-          Cancel
-        </Link>
-        <button className="btn btn-primary" type="submit" disabled={pending}>
-          {pending && <span className="spinner" aria-hidden="true" />}
+      </Field>
+      {state.status === "error" && <FormError>{state.text}</FormError>}
+      <ConnectFoot>
+        <BusyButton busy={pending} className="btn btn-primary" type="submit" disabled={pending}>
           Connect GitLab
-        </button>
-      </div>
+        </BusyButton>
+      </ConnectFoot>
     </form>
   );
 }
@@ -91,8 +77,8 @@ export function WebhookSteps({ organizationId, webhookUrl, triggers, group, coun
   const stored = state.status === "added" ? state.count : count;
 
   return (
-    <div className={styles.form}>
-      <ol className="field-hint">
+    <div className="grid gap-4 p-4">
+      <ol className="field-hint my-[1em] list-decimal pl-10">
         <li>
           In GitLab, open Settings, Webhooks, Add new webhook: on the group with Premium or Ultimate, or on each project to ingest on Free.
         </li>
@@ -104,37 +90,28 @@ export function WebhookSteps({ organizationId, webhookUrl, triggers, group, coun
         <li>Paste the signing token below. For another project&apos;s webhook, repeat.</li>
       </ol>
       {/* React resets the form once the action is done, so the token doesn't stay in the field */}
-      <form className={styles.form} action={action}>
+      <form className="grid gap-4 p-4" action={action}>
         <input type="hidden" name="organizationId" value={organizationId} />
         <input type="hidden" name="accountId" value={group.accountId} />
-        <label className="field">
-          <span className="field-label">Signing token for {group.label}</span>
-          <input className="input" name="signingToken" type="password" placeholder="whsec_…" required autoComplete="off" spellCheck={false} />
-          <span className="field-hint">
-            {stored === null || stored === 0
+        <Field
+          label={`Signing token for ${group.label}`}
+          hint={stored === null || stored === 0
               ? "Until one is added, Ember refuses this group's deliveries."
               : `Ember verifies this group's deliveries with ${stored} webhook${stored === 1 ? "'s" : "s'"} signing token${stored === 1 ? "" : "s"}.`}
-          </span>
-        </label>
-        {state.status === "error" && (
-          <p className="alert alert-error" role="alert">
-            {state.text}
-          </p>
-        )}
+        >
+          <input className="input" name="signingToken" type="password" placeholder="whsec_…" required autoComplete="off" spellCheck={false} />
+        </Field>
+        {state.status === "error" && <FormError>{state.text}</FormError>}
         {state.status === "added" && (
           <p className="alert" role="status">
             {state.already ? "That webhook's token was already added." : "Added. To check it, choose Test, then Push events, on the webhook in GitLab: it should show a 200 from Ember."}
           </p>
         )}
-        <div className={styles.formActions}>
-          <Link className="btn btn-ghost" href="/settings#connections">
-            Done
-          </Link>
-          <button className="btn btn-primary" type="submit" disabled={pending}>
-            {pending && <span className="spinner" aria-hidden="true" />}
+        <ConnectFoot back="Done">
+          <BusyButton busy={pending} className="btn btn-primary" type="submit" disabled={pending}>
             Add signing token
-          </button>
-        </div>
+          </BusyButton>
+        </ConnectFoot>
       </form>
     </div>
   );

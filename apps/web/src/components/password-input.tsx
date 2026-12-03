@@ -35,4 +35,4 @@ export function passwordScore(password: string, minLength = 8): number {
 
 export const SCORE_LABELS = ["Too short", "Weak", "Fair", "Good", "Strong"];
 // Neutral steps up to full ink; only "Weak" takes the accent.
-export const SCORE_COLORS = ["var(--surface-3)", "var(--accent)", "var(--text-3)", "var(--text-2)", "var(--text)"];
+export const SCORE_COLORS = ["var(--color-surface-3)", "var(--color-accent)", "var(--color-fg-3)", "var(--color-fg-2)", "var(--color-fg)"];

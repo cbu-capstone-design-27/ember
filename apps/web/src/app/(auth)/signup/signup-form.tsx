@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { AlertIcon } from "../../../components/icons.tsx";
 import { PasswordInput, passwordScore, SCORE_COLORS, SCORE_LABELS } from "../../../components/password-input.tsx";
 import { authClient } from "../../../lib/auth-client.ts";
 import { authErrorMessage } from "../../../lib/auth-errors.ts";
-import styles from "../auth.module.css";
+import { BusyButton, Field, FormError } from "../../../components/ui.tsx";
 import { Steps } from "../steps.tsx";
 
 const MIN_PASSWORD_LENGTH = 8; // matches lib/auth.ts
@@ -48,19 +47,17 @@ export function SignupForm({ next, loginHref }: { next: string; loginHref: strin
   return (
     <>
       {onboardingNext && <Steps current={1} />}
-      <div className={styles.heading}>
+      <div className="mb-8 grid gap-3">
         <h1>Create your account</h1>
-        {!onboardingNext && <p>Then you&apos;ll go back to where you left off.</p>}
+        {!onboardingNext && <p className="text-sm text-fg-2">Then you&apos;ll go back to where you left off.</p>}
       </div>
-      <form className={styles.form} onSubmit={onSubmit}>
-        <label className="field">
-          <span className="field-label">Full name</span>
+      <form className="grid gap-4" onSubmit={onSubmit}>
+        <Field label="Full name">
           <input className="input" name="name" autoComplete="name" placeholder="Ada Lovelace" required autoFocus maxLength={120} />
-        </label>
-        <label className="field">
-          <span className="field-label">Work email</span>
+        </Field>
+        <Field label="Work email">
           <input className="input" name="email" type="email" autoComplete="email" placeholder="you@company.com" required />
-        </label>
+        </Field>
         <div className="field">
           <label className="field-label" htmlFor="password">
             Password
@@ -75,35 +72,31 @@ export function SignupForm({ next, loginHref }: { next: string; loginHref: strin
             onChange={(e) => setPassword(e.target.value)}
             aria-describedby="password-hint"
           />
-          <div className={styles.strength} aria-hidden={password.length === 0}>
+          <div className="mt-0.5 grid grid-cols-[repeat(4,1fr)_auto] items-center gap-1" aria-hidden={password.length === 0}>
             {[1, 2, 3, 4].map((n) => (
-              <span key={n} className={styles.strengthBar} style={{ background: score >= n ? SCORE_COLORS[score] : undefined }} />
+              <span key={n} className="h-0.5 rounded-full bg-surface-3 transition-[background-color] duration-180" style={{ background: score >= n ? SCORE_COLORS[score] : undefined }} />
             ))}
-            <span className={styles.strengthLabel}>{password ? SCORE_LABELS[score] : ""}</span>
+            <span className="ml-2 min-w-18 text-right text-xs text-fg-3">{password ? SCORE_LABELS[score] : ""}</span>
           </div>
           <span id="password-hint" className="field-hint">
             At least {MIN_PASSWORD_LENGTH} characters. Length beats symbols.
           </span>
         </div>
         {error && (
-          <p className="alert alert-error" role="alert">
-            <AlertIcon />
-            <span>
-              {error.text}{" "}
+          <FormError icon>
+            {error.text}{" "}
               {error.exists && (
                 <Link className="link" href={loginHref}>
                   Log in instead
                 </Link>
               )}
-            </span>
-          </p>
+          </FormError>
         )}
-        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
-          {busy && <span className="spinner" aria-hidden="true" />}
+        <BusyButton busy={busy} type="submit" className="btn btn-primary btn-lg btn-block mt-2" disabled={busy}>
           {busy ? "Creating your account…" : "Continue"}
-        </button>
+        </BusyButton>
       </form>
-      <p className={styles.switch}>
+      <p className="mt-6 text-sm text-fg-2">
         Already have an account?{" "}
         <Link className="link" href={loginHref}>
           Log in

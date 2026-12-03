@@ -15,23 +15,15 @@
 
 import { randomBytes } from "node:crypto";
 import type pg from "pg";
-import { connectAccount } from "./connections.ts";
-import { cookieSealer, sameState } from "./signed-cookies.ts";
-import { KeyRing } from "./source-credentials.ts";
+import { connectAccount, httpsUrl, textOr, transaction } from "./connections.ts";
+import { connectRoundTrip } from "./signed-cookies.ts";
+import { KeyRing, loadCredential, storeCredential } from "./source-credentials.ts";
 
 export const ATLASSIAN_AUTH = "https://auth.atlassian.com";
 export const ATLASSIAN_API = "https://api.atlassian.com";
 export const SOURCE = "jira";
 
-/** Where Atlassian sends the browser back: the app's callback URL is this path on BETTER_AUTH_URL. */
-export const CALLBACK_PATH = "/connect/jira/callback";
-/** The cookies below are sent only to the connect routes and the picker. */
-export const COOKIE_PATH = "/connect/jira";
-/** The round trip through Atlassian: which organization, who started it, and the state Atlassian must echo. */
-export const STATE_COOKIE = "ember_jira_connect";
-/** Which pending consent the picker shows (PendingConsent). */
-export const PICK_COOKIE = "ember_jira_pick";
-export const STATE_TTL_SECONDS = 15 * 60;
+/** How long a consent waits for the picker, server side and in its cookie. */
 export const PICK_TTL_SECONDS = 15 * 60;
 
 /**
@@ -72,42 +64,18 @@ export interface JiraAppConfig {
 export function jiraAppConfig(env: Record<string, string | undefined> = process.env): JiraAppConfig | null {
   const clientId = env.JIRA_OAUTH_CLIENT_ID?.trim();
   const clientSecret = env.JIRA_OAUTH_CLIENT_SECRET?.trim();
-  const webhookUrl = env.JIRA_WEBHOOK_URL?.trim();
-  if (!clientId || !clientSecret || !webhookUrl) return null;
-  try {
-    if (new URL(webhookUrl).protocol !== "https:") return null;
-  } catch {
-    return null;
-  }
-  return { clientId, clientSecret, webhookUrl };
+  const webhookUrl = httpsUrl(env.JIRA_WEBHOOK_URL);
+  return clientId && clientSecret && webhookUrl ? { clientId, clientSecret, webhookUrl } : null;
 }
 
-// The state and picker cookies are signed with a key only this flow uses.
-export const { seal, unseal } = cookieSealer("ember:connect-jira");
-
-/** The state cookie's content. `state` is what Atlassian has to send back. */
-export interface ConnectState {
-  state: string;
-  organizationId: string;
-  userId: string;
-}
+export const trip = connectRoundTrip("jira");
+export const { seal, unseal, matchState } = trip;
 
 /** The picker cookie's content: which pending consent, for whom. */
 export interface PickState {
   pendingId: string;
   organizationId: string;
   userId: string;
-}
-
-export function newState(): string {
-  return randomBytes(24).toString("base64url");
-}
-
-/** The state cookie's content when the callback belongs to the round trip this browser started, else null. */
-export function matchState(sealed: string | undefined, returned: string | null, userId: string, secret: string, now = Date.now()) {
-  const value = unseal<ConnectState>(sealed, secret, now);
-  if (!value || value.userId !== userId) return null;
-  return sameState(value.state, returned) ? value : null;
 }
 
 /** Atlassian's consent screen. `prompt=consent` shows it even to someone who consented before. */
@@ -337,10 +305,10 @@ export function asJiraCredential(value: Record<string, unknown> | null): JiraCre
     expires_at,
     cloud_id,
     webhook_ids,
-    scope: typeof value.scope === "string" ? value.scope : "",
-    jql: typeof value.jql === "string" ? value.jql : "",
-    atlassian_account_id: typeof value.atlassian_account_id === "string" ? value.atlassian_account_id : "",
-    atlassian_name: typeof value.atlassian_name === "string" ? value.atlassian_name : "",
+    scope: textOr(value.scope),
+    jql: textOr(value.jql),
+    atlassian_account_id: textOr(value.atlassian_account_id),
+    atlassian_name: textOr(value.atlassian_name),
   };
 }
 
@@ -356,36 +324,23 @@ export function asJiraCredential(value: Record<string, unknown> | null): JiraCre
  */
 export async function freshJiraCredential(pool: pg.Pool, ring: KeyRing, client: AtlassianClient, host: string, now = Date.now): Promise<JiraCredential | null> {
   const row = { source: SOURCE, accountId: host };
-  const db = await pool.connect();
-  try {
-    await db.query("begin");
-    const { rows } = await db.query<{ key_id: string; ciphertext: Buffer }>(
-      "select key_id, ciphertext from public.source_credentials where source = $1 and account_id = $2 and kind = 'api' for update",
-      [SOURCE, host],
-    );
-    if (rows.length === 0) {
-      await db.query("rollback");
-      return null;
-    }
-    let credential = asJiraCredential(ring.open(row, rows[0].key_id, rows[0].ciphertext));
+  return transaction(pool, async (db) => {
+    const stored = await loadCredential(db, ring, row, true);
+    if (!stored) return null;
+    const credential = asJiraCredential(stored);
     if (!credential) throw new AtlassianError(`the jira credential for ${host} isn't one Connect Jira wrote`);
-    if (credential.expires_at - REFRESH_MARGIN_SECONDS <= now() / 1000) {
-      const tokens = await client.refresh(credential.refresh_token, now());
-      credential = { ...credential, access_token: tokens.accessToken, refresh_token: tokens.refreshToken, expires_at: tokens.expiresAt, scope: tokens.scope || credential.scope };
-      const sealed = ring.seal(row, { ...credential });
-      await db.query(
-        "update public.source_credentials set key_id = $3, ciphertext = $4, updated_at = now() where source = $1 and account_id = $2 and kind = 'api'",
-        [SOURCE, host, sealed.keyId, sealed.ciphertext],
-      );
-    }
-    await db.query("commit");
-    return credential;
-  } catch (error) {
-    await db.query("rollback").catch(() => {});
-    throw error;
-  } finally {
-    db.release();
-  }
+    if (credential.expires_at - REFRESH_MARGIN_SECONDS > now() / 1000) return credential;
+    const { scope, ...tokens } = await client.refresh(credential.refresh_token, now());
+    const fresh = {
+      ...credential,
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken,
+      expires_at: tokens.expiresAt,
+      scope: scope || credential.scope,
+    };
+    await storeCredential(db, ring, row, fresh);
+    return fresh;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -505,15 +460,13 @@ export async function connectSite(
 
   const webhookId = await client.registerWebhook(token, site.cloudId, jql);
   const connection = { source: SOURCE, accountId: site.host, tenant: input.tenant, label: site.host, externalId: site.cloudId, userId: input.userId };
-  let result: Awaited<ReturnType<typeof connectAccount>>;
-  try {
-    result = await connectAccount(pool, connection);
-  } catch (error) {
-    await client.deleteWebhooks(token, site.cloudId, [webhookId]).catch(() => {});
+  const undo = () => client.deleteWebhooks(token, site.cloudId, [webhookId]).catch(() => {});
+  const result = await connectAccount(pool, connection).catch(async (error) => {
+    await undo();
     throw error;
-  }
+  });
   if (!result.ok) {
-    await client.deleteWebhooks(token, site.cloudId, [webhookId]).catch(() => {});
+    await undo();
     return result;
   }
   const credential = credentialFrom(consent.tokens, {
@@ -523,14 +476,7 @@ export async function connectSite(
     atlassian_account_id: consent.atlassian.accountId,
     atlassian_name: consent.atlassian.displayName,
   });
-  const { keyId, ciphertext } = ring.seal({ source: SOURCE, accountId: site.host }, { ...credential });
-  await pool.query(
-    `insert into public.source_credentials (source, account_id, kind, key_id, ciphertext)
-     values ($1, $2, 'api', $3, $4)
-     on conflict (source, account_id, kind) do update
-       set key_id = excluded.key_id, ciphertext = excluded.ciphertext, updated_at = now()`,
-    [SOURCE, site.host, keyId, ciphertext],
-  );
+  await storeCredential(pool, ring, connection, { ...credential });
   const stale = (previous?.webhook_ids ?? []).filter((id) => id !== webhookId);
   if (stale.length > 0) {
     // Best effort: another user's webhook may not be ours to delete, and it lapses within 30 days

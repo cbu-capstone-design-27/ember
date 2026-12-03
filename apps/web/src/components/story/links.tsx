@@ -7,7 +7,6 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { elbow } from "./elbow.ts";
-import styles from "./story.module.css";
 
 export interface Link {
   from: string;
@@ -63,21 +62,21 @@ export function Links({ links }: { links: Link[] }) {
 
   const on = new Map(links.map((l) => [`${l.from}>${l.to}`, l]));
   return (
-    <svg ref={ref} className={styles.links} aria-hidden="true">
+    <svg ref={ref} className="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
       {drawn.map((l, i) => {
         const state = on.get(`${l.from}>${l.to}`) ?? l;
         const id = `link-${l.from}-${l.to}`;
         return (
-          <g key={id} className={styles.link} data-on={state.on} data-hot={state.hot}>
+          <g key={id} data-on={state.on} data-hot={state.hot}>
             <defs>
               <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2}>
-                <stop offset="0" className={styles.linkFrom} />
-                <stop offset="1" className={styles.linkTo} />
+                <stop offset="0" className="[stop-color:var(--color-fg-3)] in-data-[hot=true]:[stop-color:var(--color-accent)]" />
+                <stop offset="1" className="[stop-color:var(--color-accent)]" />
               </linearGradient>
             </defs>
-            <path d={l.d} pathLength={1} stroke={`url(#${id})`} style={{ transitionDelay: `${i * 80}ms` }} />
-            <circle cx={l.x1} cy={l.y1} r={2.5} className={styles.linkFromDot} />
-            <circle cx={l.x2} cy={l.y2} r={2.5} className={styles.linkToDot} />
+            <path className="fill-none stroke-[1.5] transition-[stroke-dashoffset] duration-700 [stroke-dasharray:1] [stroke-dashoffset:1] [stroke-linecap:round] in-data-[on=true]:[stroke-dashoffset:0]" d={l.d} pathLength={1} stroke={`url(#${id})`} style={{ transitionDelay: `${i * 80}ms` }} />
+            <circle cx={l.x1} cy={l.y1} r={2.5} className="fill-fg-3 opacity-0 transition-[opacity] duration-300 in-data-[hot=true]:fill-accent in-data-[on=true]:opacity-100" />
+            <circle cx={l.x2} cy={l.y2} r={2.5} className="fill-accent opacity-0 transition-[opacity] duration-300 in-data-[on=true]:opacity-100 in-data-[on=true]:delay-550" />
           </g>
         );
       })}

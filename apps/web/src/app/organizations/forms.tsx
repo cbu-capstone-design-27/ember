@@ -8,7 +8,7 @@ import { useState, type FormEvent } from "react";
 import { authClient } from "../../lib/auth-client.ts";
 import { authErrorMessage } from "../../lib/auth-errors.ts";
 import { slugFromName, tenantProblem, TENANT_MAX_LENGTH } from "../../lib/tenant.ts";
-import styles from "./organizations.module.css";
+import { BusyButton, Field, FormError } from "../../components/ui.tsx";
 
 export function CreateOrganizationForm() {
   const router = useRouter();
@@ -36,9 +36,8 @@ export function CreateOrganizationForm() {
   }
 
   return (
-    <form className={styles.form} onSubmit={onSubmit}>
-      <label className="field">
-        <span className="field-label">Name</span>
+    <form className="grid gap-4 p-4" onSubmit={onSubmit}>
+      <Field label="Name">
         <input
           className="input"
           value={name}
@@ -51,9 +50,12 @@ export function CreateOrganizationForm() {
           maxLength={120}
           autoFocus
         />
-      </label>
-      <label className="field">
-        <span className="field-label">Slug</span>
+      </Field>
+      <Field
+        label="Slug"
+        hintId="slug-hint"
+        hint={slugError ?? "Lowercase letters, digits and dashes. It names your organization's data, so it can't change later."}
+      >
         <input
           className="input"
           value={slug}
@@ -68,20 +70,12 @@ export function CreateOrganizationForm() {
           aria-invalid={slugError ? true : undefined}
           aria-describedby="slug-hint"
         />
-        <span id="slug-hint" className="field-hint">
-          {slugError ?? "Lowercase letters, digits and dashes. It names your organization's data, so it can't change later."}
-        </span>
-      </label>
-      {error && (
-        <p className="alert alert-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className={styles.actions}>
-        <button className="btn btn-primary" type="submit" disabled={busy || !name.trim() || !slug || slugError !== null}>
-          {busy && <span className="spinner" aria-hidden="true" />}
+      </Field>
+      <FormError>{error}</FormError>
+      <div className="flex justify-end">
+        <BusyButton busy={busy} className="btn btn-primary" type="submit" disabled={busy || !name.trim() || !slug || slugError !== null}>
           Create organization
-        </button>
+        </BusyButton>
       </div>
     </form>
   );
@@ -107,20 +101,14 @@ export function InvitationActions({ invitationId }: { invitationId: string }) {
   }
 
   return (
-    <div className={styles.decision}>
-      {error && (
-        <p className="alert alert-error" role="alert">
-          {error}
-        </p>
-      )}
-      <button className="btn btn-secondary btn-sm" type="button" disabled={busy !== null} onClick={() => decide("decline")}>
-        {busy === "decline" && <span className="spinner" aria-hidden="true" />}
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <FormError>{error}</FormError>
+      <BusyButton busy={busy === "decline"} className="btn btn-secondary btn-sm" type="button" disabled={busy !== null} onClick={() => decide("decline")}>
         Decline
-      </button>
-      <button className="btn btn-primary btn-sm" type="button" disabled={busy !== null} onClick={() => decide("accept")}>
-        {busy === "accept" && <span className="spinner" aria-hidden="true" />}
+      </BusyButton>
+      <BusyButton busy={busy === "accept"} className="btn btn-primary btn-sm" type="button" disabled={busy !== null} onClick={() => decide("accept")}>
         Accept
-      </button>
+      </BusyButton>
     </div>
   );
 }
@@ -130,7 +118,8 @@ export function OpenOrganizationButton({ organizationId }: { organizationId: str
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
-    <button
+    <BusyButton
+      busy={busy}
       className="btn btn-secondary btn-sm"
       type="button"
       disabled={busy}
@@ -142,8 +131,7 @@ export function OpenOrganizationButton({ organizationId }: { organizationId: str
         router.refresh();
       }}
     >
-      {busy && <span className="spinner" aria-hidden="true" />}
       Open
-    </button>
+    </BusyButton>
   );
 }

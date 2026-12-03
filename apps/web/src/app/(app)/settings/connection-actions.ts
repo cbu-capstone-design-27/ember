@@ -6,15 +6,12 @@
 // can only name an account of their own organization.
 
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { disconnectAccount, listConnections } from "../../../lib/connections.ts";
-import { AtlassianClient, jiraAppConfig, removeWebhooks } from "../../../lib/jira-connect.ts";
-import { SlackClient, slackAppConfig, uninstallWorkspace } from "../../../lib/slack-connect.ts";
-import { apiKeyRing, connector, ingestionPool } from "../../connect/server.ts";
-
-function settings(query: Record<string, string>): never {
-  redirect(`/settings?${new URLSearchParams(query)}#connections`);
-}
+import { AtlassianClient, removeWebhooks } from "../../../lib/jira-connect.ts";
+import { SlackClient, uninstallWorkspace } from "../../../lib/slack-connect.ts";
+import { jira } from "../../connect/jira/flow.ts";
+import { backToSettings, connector, ingestionPool } from "../../connect/server.ts";
+import { slack } from "../../connect/slack/flow.ts";
 
 export async function disconnectConnection(formData: FormData) {
   const organizationId = formData.get("organizationId");
@@ -22,12 +19,12 @@ export async function disconnectConnection(formData: FormData) {
   const accountId = formData.get("accountId");
   // A server action is a public endpoint: check what the browser sent.
   if (typeof organizationId !== "string" || typeof source !== "string" || typeof accountId !== "string" || !organizationId || !source || !accountId) {
-    settings({ disconnect: "error" });
+    backToSettings({ disconnect: "error" });
   }
   const who = await connector(await headers(), organizationId);
-  if (!who.ok) settings({ disconnect: "forbidden" });
+  if (!who.ok) backToSettings({ disconnect: "forbidden" });
   const pool = ingestionPool();
-  if (!pool) settings({ disconnect: "unavailable" });
+  if (!pool) backToSettings({ disconnect: "unavailable" });
 
   const tenant = who.value.membership.tenant;
 
@@ -38,18 +35,17 @@ export async function disconnectConnection(formData: FormData) {
   let hook: "deleted" | "failed" | "none" = "none";
   if (source === "jira" || source === "slack") {
     const ours = (await listConnections(pool, tenant, source)).some((c) => c.accountId === accountId && c.disconnectedAt === null);
-    const ring = apiKeyRing();
     if (ours && source === "jira") {
-      const config = jiraAppConfig();
-      hook = config && ring ? await removeWebhooks(pool, ring, new AtlassianClient(config), accountId) : "failed";
+      const config = jira.config();
+      hook = config ? await removeWebhooks(pool, config.ring, new AtlassianClient(config), accountId) : "failed";
     } else if (ours) {
-      const config = slackAppConfig();
-      hook = config && ring ? await uninstallWorkspace(pool, ring, new SlackClient(config), accountId) : "failed";
+      const config = slack.config();
+      hook = config ? await uninstallWorkspace(pool, config.ring, new SlackClient(config), accountId) : "failed";
     }
   }
 
   const result = await disconnectAccount(pool, { source, accountId, tenant });
-  if (!result.ok) settings({ disconnect: "not-found" });
+  if (!result.ok) backToSettings({ disconnect: "not-found" });
   console.log(`[connect] ${who.value.userId} disconnected ${source} ${accountId} from ${tenant} (source hook: ${hook})`);
-  settings({ disconnect: "done", source, account: accountId, ...(source === "jira" || source === "slack" ? { hook } : {}) });
+  backToSettings({ disconnect: "done", source, account: accountId, ...(source === "jira" || source === "slack" ? { hook } : {}) });
 }

@@ -1,6 +1,6 @@
 // An index over a workspace snapshot: who is who across sources, which pull
 // requests belong to which tickets, what each message mentions and says.
-// The dashboard (insights.ts, summary.ts) and the graph (graph.ts) both read
+// The insights (insights.ts), the landing page (summary.ts) and the graph (graph.ts) all read
 // this, so a link found here shows up in both places the same way.
 
 import type { SourceId } from "../sources.ts";
@@ -52,7 +52,6 @@ export interface Decision {
 
 export interface Model {
   ws: Workspace;
-  sources: SourceId[];
   people: Map<string, Person>;
   byAccount: { github: Map<string, Person>; jira: Map<string, Person>; slack: Map<string, Person> };
   issues: Map<string, Issue>;
@@ -95,7 +94,6 @@ export function forSources(ws: Workspace, sources: readonly SourceId[]): Workspa
 }
 
 export function buildModel(ws: Workspace): Model {
-  const sources = (["github", "jira", "slack"] as const).filter((s) => ws[s]);
   const people = new Map(ws.people.map((p) => [p.id, p]));
   const byAccount = { github: new Map<string, Person>(), jira: new Map<string, Person>(), slack: new Map<string, Person>() };
   for (const p of ws.people) {
@@ -139,7 +137,7 @@ export function buildModel(ws: Workspace): Model {
   }
 
   const model: Model = {
-    ws, sources, people, byAccount, issues, changes, messages,
+    ws, people, byAccount, issues, changes, messages,
     changeIssues, issueChanges, messageRefs, replies, signals, commentRefs, decisions: [],
   };
 
@@ -177,4 +175,11 @@ function projectKeysIn(ws: Workspace): string[] {
 export function personName(model: Model, source: "github" | "jira" | "slack", handle: string | undefined): string {
   if (!handle) return "Unassigned";
   return model.byAccount[source].get(handle)?.name ?? handle;
+}
+
+/** Slack messages that mention the pull request themselves, newest first. */
+export function mentionsOf(model: Model, change: string): SlackMessage[] {
+  return [...model.messages.values()]
+    .filter((m) => model.messageRefs.get(m.ts)!.changes.includes(change))
+    .sort((a, b) => b.at.localeCompare(a.at));
 }

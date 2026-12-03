@@ -1,0 +1,111 @@
+/* The landing's graph slice: HTML nodes over an SVG of thin edges, placed in
+   percent of the box, so it scales without moving anything. */
+
+.mini-graph {
+  @apply relative mx-8 my-6 aspect-16/10 max-760:mx-4 max-760:aspect-square;
+
+  line {
+    @apply stroke-graph-edge stroke-1 opacity-0;
+    transition:
+      opacity 900ms var(--ease-out) 500ms,
+      stroke 180ms var(--ease-out);
+
+    /* CHK-131's own links read a step stronger than the rest. */
+    &[data-focus="true"] {
+      stroke: color-mix(in srgb, var(--color-graph-edge-strong) 45%, transparent);
+    }
+
+    &[data-lit] {
+      @apply stroke-accent;
+    }
+
+    &[data-outer] {
+      @apply max-760:hidden;
+    }
+  }
+
+  &[data-settled="true"] line {
+    opacity: 1;
+
+    &[data-dim] {
+      opacity: 0.35;
+    }
+  }
+}
+
+/* The node box is just the dot (the label hangs below it), so this centres the dot on its point. */
+.mini-node {
+  @apply absolute cursor-default opacity-0;
+  transform: translate(-50%, -50%) scale(0.6);
+  transition:
+    transform 900ms var(--ease-out) var(--delay),
+    opacity 900ms var(--ease-out) var(--delay);
+
+  [data-settled="true"] & {
+    transform: translate(-50%, -50%);
+    opacity: 1;
+
+    &[data-dim] {
+      opacity: 0.4;
+    }
+  }
+
+  &[data-depth="0"] {
+    @apply [--size:3.75rem] max-760:[--size:3rem];
+  }
+
+  &[data-depth="1"] {
+    @apply [--size:2.5rem] max-760:[--size:2rem];
+  }
+
+  &[data-depth="2"] {
+    @apply [--size:1.875rem] max-760:hidden;
+  }
+}
+
+.mini-dot {
+  @apply grid size-(--size) place-items-center rounded-[50%] border border-line-strong bg-surface transition-[border-color,box-shadow] duration-180;
+  box-shadow: 0 0 0 0.25rem var(--color-surface);
+
+  /* CHK-131: the accent ring. */
+  [data-depth="0"] & {
+    @apply border-accent;
+    box-shadow:
+      0 0 0 0.25rem var(--color-surface),
+      0 0 0 calc(0.25rem + 1px) var(--color-accent-border),
+      0 0 2rem var(--color-accent-soft);
+  }
+
+  /* People: initials on the avatar tone. */
+  [data-person] & {
+    @apply bg-avatar-3 text-2xs font-medium text-avatar-text;
+  }
+
+  [data-depth="2"][data-person] & {
+    font-size: 0.5625rem;
+  }
+
+  .mini-node:hover & {
+    @apply border-fg-2;
+  }
+}
+
+.mini-label {
+  @apply pointer-events-none absolute top-[calc(100%+0.25rem)] left-1/2 transform-[translateX(-50%)] rounded-xs bg-surface px-1.5 text-xs/snug whitespace-nowrap text-fg-2 max-760:text-2xs/snug;
+
+  [data-up] & {
+    @apply top-auto bottom-[calc(100%+0.25rem)] max-760:top-[calc(100%+0.25rem)] max-760:bottom-auto;
+  }
+
+  [data-up-alone] & {
+    @apply max-760:top-auto max-760:bottom-[calc(100%+0.25rem)];
+  }
+
+  [data-depth="0"] & {
+    @apply font-medium text-fg;
+  }
+
+  .mini-node:hover & {
+    @apply z-2 text-fg;
+  }
+}

@@ -5,19 +5,18 @@ const RADIUS = 10;
 
 /** An orthogonal path from (x1, y1) to (x2, y2) that turns at the midpoint
  * with rounded corners. axis "y" leaves vertically, axis "x" horizontally. */
-export function elbow(x1: number, y1: number, x2: number, y2: number, axis: "x" | "y" = "y", radius = RADIUS) {
-  if (axis === "y") {
-    const dx = x2 - x1;
-    if (Math.abs(dx) < 0.5) return `M${x1} ${y1}V${y2}`;
-    const s = Math.sign(dx);
-    const ym = (y1 + y2) / 2;
-    const r = Math.min(radius, Math.abs(dx) / 2, Math.abs(y2 - y1) / 2);
-    return `M${x1} ${y1}V${ym - r}A${r} ${r} 0 0 ${s > 0 ? 0 : 1} ${x1 + s * r} ${ym}H${x2 - s * r}A${r} ${r} 0 0 ${s > 0 ? 1 : 0} ${x2} ${ym + r}V${y2}`;
-  }
-  const dy = y2 - y1;
-  if (Math.abs(dy) < 0.5) return `M${x1} ${y1}H${x2}`;
-  const s = Math.sign(dy);
-  const xm = (x1 + x2) / 2;
-  const r = Math.min(radius, Math.abs(dy) / 2, Math.abs(x2 - x1) / 2);
-  return `M${x1} ${y1}H${xm - r}A${r} ${r} 0 0 ${s > 0 ? 1 : 0} ${xm} ${y1 + s * r}V${y2 - s * r}A${r} ${r} 0 0 ${s > 0 ? 0 : 1} ${xm + r} ${y2}H${x2}`;
+export function elbow(x1: number, y1: number, x2: number, y2: number, axis: "x" | "y" = "y") {
+  // "out" runs along the axis it leaves on, "side" across it
+  const y = axis === "y";
+  const [side1, out1, side2, out2] = y ? [x1, y1, x2, y2] : [y1, x1, y2, x2];
+  const [out, side] = y ? ["V", "H"] : ["H", "V"];
+  const at = (s: number, o: number) => (y ? `${s} ${o}` : `${o} ${s}`);
+  const d = side2 - side1;
+  if (Math.abs(d) < 0.5) return `M${x1} ${y1}${out}${out2}`;
+  const s = Math.sign(d);
+  const mid = (out1 + out2) / 2;
+  const r = Math.min(RADIUS, Math.abs(d) / 2, Math.abs(out2 - out1) / 2);
+  const sweep = s > 0 === y ? 0 : 1;
+  const arc = (turn: number, to: string) => `A${r} ${r} 0 0 ${turn} ${to}`;
+  return `M${x1} ${y1}${out}${mid - r}${arc(sweep, at(side1 + s * r, mid))}${side}${side2 - s * r}${arc(1 - sweep, at(side2, mid + r))}${out}${out2}`;
 }

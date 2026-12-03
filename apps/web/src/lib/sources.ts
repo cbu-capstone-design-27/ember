@@ -13,10 +13,7 @@ export type SourceId = (typeof SOURCE_IDS)[number];
 export interface SourceInfo {
   id: SourceId;
   name: string;
-  category: "Code" | "Work tracking" | "Chat";
   description: string;
-  /** What Ember reads from it, in the ontology's terms (graph-schema.md). */
-  reads: string[];
   /** The preview workspace has data for it. */
   preview: boolean;
 }
@@ -25,41 +22,31 @@ export const SOURCES: readonly SourceInfo[] = [
   {
     id: "github",
     name: "GitHub",
-    category: "Code",
     description: "Pull requests, reviews, issues and comments from the repositories you install the Ember app on.",
-    reads: ["Pull requests and reviews", "Issues and comments", "Which code each change touches"],
     preview: true,
   },
   {
     id: "gitlab",
     name: "GitLab",
-    category: "Code",
     description: "Merge requests, reviews, issues and notes from the projects you connect.",
-    reads: ["Merge requests and approvals", "Issues and notes", "Which code each change touches"],
     preview: false,
   },
   {
     id: "jira",
     name: "Jira",
-    category: "Work tracking",
     description: "Issues, epics, status changes and comments from your Jira projects.",
-    reads: ["Issues and epics", "Status history", "Comments and issue links"],
     preview: true,
   },
   {
     id: "slack",
     name: "Slack",
-    category: "Chat",
     description: "Messages and threads in the channels you invite Ember to. Nothing else.",
-    reads: ["Channel messages and threads", "Decisions and blockers", "Mentions of tickets and PRs"],
     preview: true,
   },
   {
     id: "teams",
     name: "Microsoft Teams",
-    category: "Chat",
     description: "Channel messages and replies in the teams Ember is added to.",
-    reads: ["Channel messages and replies", "Decisions and blockers", "Mentions of tickets and PRs"],
     preview: false,
   },
 ];

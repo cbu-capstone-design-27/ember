@@ -9,8 +9,15 @@ import { ClaudeLogo, CodexLogo, CursorLogo, GitHubLogo, GitLabLogo, JiraLogo, Sl
 import type { AgentAsk, FeatureData } from "../components/story/data.ts";
 import { elbow } from "../components/story/elbow.ts";
 import { PauseOffscreen } from "../components/story/in-view.tsx";
+import { Snippet } from "../components/story/text.tsx";
 import type { SourceId } from "../lib/sources.ts";
-import styles from "./landing.module.css";
+
+const artBox = "grid gap-2 rounded-button border border-line bg-bg p-3";
+const chip = "rounded-xs border border-line-strong px-1.5 text-fg";
+const iconRow = "flex items-center gap-2 text-fg-2";
+const archName = "fill-fg text-sm font-medium";
+const headCell = "h-control-lg border-b border-b-line px-4 py-0 text-left font-medium not-first:border-l not-first:border-l-line not-first:text-fg";
+const cell = "border-t border-t-line p-4 align-top text-fg-3 not-first:border-l not-first:border-l-line not-first:text-fg group-first:border-t-0";
 
 const AGENT = {
   cursor: { name: "Cursor", Logo: CursorLogo },
@@ -18,36 +25,31 @@ const AGENT = {
   codex: { name: "Codex", Logo: CodexLogo },
 } as const;
 
-/** Bold the **matches** in an MCP search snippet. */
-function Snippet({ text }: { text: string }) {
-  return <>{text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}</>;
-}
-
 /** Three agents answering a teammate's "why" question with Ember's MCP `search`. */
 export function AgentStack({ asks }: { asks: AgentAsk[] }) {
   return (
-    <ol className={styles.askStack} aria-label="Agents asking Ember">
+    <ol className="relative mx-auto grid w-[min(44rem,calc(100%-2.5rem))] gap-3" aria-label="Agents asking Ember">
       {asks.map((a, i) => {
         const { name, Logo } = AGENT[a.agent];
         return (
-          <li key={a.agent} className={styles.ask} style={{ ["--i" as string]: i }}>
-            <div className={styles.askBar}>
+          <li key={a.agent} className="mr-[calc((2-var(--i))*1.5rem)] ml-[calc(var(--i)*1.5rem)] overflow-hidden rounded-lg border border-line bg-surface text-sm shadow-lg transition-[border-color,transform] duration-180 hover:transform-[translateY(-0.125rem)] hover:border-line-strong max-760:mx-0" style={{ ["--i" as string]: i }}>
+            <div className="flex h-control items-center gap-2 border-b border-b-line px-4 font-medium">
               <Logo size={14} />
               <span>{name}</span>
-              <code>ember · search</code>
+              <code className="ml-auto text-xs font-normal text-fg-3">ember · search</code>
             </div>
-            <div className={styles.askBody}>
-              <p className={styles.askWho}>{a.who} asked</p>
-              <p className={styles.askQ}>{a.question}</p>
-              <p className={styles.askA}>
+            <div className="grid gap-1 px-4 pt-3 pb-4">
+              <p className="text-xs text-fg-3">{a.who} asked</p>
+              <p className="text-md text-fg">{a.question}</p>
+              <p className="mt-2 grid gap-1.5 border-t border-t-line [border-top-style:dashed] pt-3 text-xs text-fg-2">
                 <code>
                   search(&quot;{a.query}&quot;) → {a.count} {a.count === 1 ? "record" : "records"}
                 </code>
                 {a.top && (
-                  <span className={styles.askTop}>
+                  <span className="flex min-w-0 items-center gap-2 text-fg-2 [&_b]:font-medium [&_b]:text-fg">
                     <SourceLogo source={a.top.source} size={12} />
-                    <code>{a.top.label}</code>
-                    <span>
+                    <code className="flex-none whitespace-nowrap">{a.top.label}</code>
+                    <span className="truncate">
                       <Snippet text={a.top.title} />
                     </span>
                   </span>
@@ -63,6 +65,17 @@ export function AgentStack({ asks }: { asks: AgentAsk[] }) {
 
 const STATUS_LABEL = { linked: "Preview data", "no preview data": "No preview data" } as const;
 
+function Step({ n, title, text, children }: { n: number; title: string; text: string; children: ReactNode }) {
+  return (
+    <li className="row-[span_4] grid grid-rows-subgrid gap-2 rounded-lg border border-line bg-surface p-5 transition-[background-color] duration-180 hover:bg-surface-2">
+      <code className="inline-grid size-control-sm place-items-center justify-self-start rounded-md border border-line-strong text-xs text-fg-2">{n}</code>
+      <h3 className="text-base">{title}</h3>
+      <p className="text-sm text-fg-2">{text}</p>
+      {children}
+    </li>
+  );
+}
+
 /** Sign up, pick sources, connect an agent: the real steps, each with its artifact. */
 export function HowItWorks({
   org,
@@ -76,64 +89,55 @@ export function HowItWorks({
   sources: Array<{ id: SourceId; name: string; status: keyof typeof STATUS_LABEL }>;
 }) {
   return (
-    <ol className={styles.steps}>
-      <li className={styles.step}>
-        <code className={styles.stepNum}>1</code>
-        <h3>Create an account</h3>
-        <p>Email and password. Until your sources connect, you explore a preview workspace.</p>
-        <div className={styles.artifact}>
-          <div className={styles.workspace}>
+    <ol className="grid grid-cols-3 gap-x-4 gap-y-0 max-1100:grid-cols-1">
+      <Step n={1} title="Create an account" text="Email and password. Until your sources connect, you explore a preview workspace.">
+        <div className="mt-4 self-start rounded-button border border-line bg-bg p-3 text-sm">
+          <div className="flex items-center gap-2 border-b border-b-line pb-3">
             <EmberMark size={20} />
-            <span className={styles.workspaceName}>{org}</span>
-            <code>{tenant}</code>
+            <span className="font-medium">{org}</span>
+            <code className="ml-auto text-xs text-fg-3">{tenant}</code>
           </div>
-          <div className={styles.members}>
+          <div className="flex items-center pt-3 [&>span:not(:last-child)]:-mr-1 [&>span:not(:last-child)]:[box-shadow:0_0_0_2px_var(--color-bg)]">
             {people.map((p) => (
               <Avatar key={p} name={p} size="sm" />
             ))}
-            <span>{people.length} people</span>
+            <span className="ml-3 text-xs text-fg-3">{people.length} people</span>
           </div>
         </div>
-      </li>
-      <li className={styles.step}>
-        <code className={styles.stepNum}>2</code>
-        <h3>Pick your sources</h3>
-        <p>Choose the tools your team works in. The dashboard and graph read only those.</p>
-        <ul className={`${styles.artifact} ${styles.integrations}`}>
+      </Step>
+      <Step n={2} title="Pick your sources" text="Choose the tools your team works in. The dashboard and graph read only those.">
+        <ul className="mt-4 grid gap-2 self-start rounded-button border border-line bg-bg p-3 text-sm">
           {sources.map((s) => (
-            <li key={s.id} data-status={s.status}>
+            <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2" key={s.id} data-status={s.status}>
               <SourceLogo source={s.id} size={16} />
               <span>{s.name}</span>
-              <code>{STATUS_LABEL[s.status]}</code>
+              <code className="text-2xs text-fg-3 in-data-[status=linked]:text-fg">{STATUS_LABEL[s.status]}</code>
             </li>
           ))}
         </ul>
-      </li>
-      <li className={styles.step}>
-        <code className={styles.stepNum}>3</code>
-        <h3>Connect your agent</h3>
-        <p>Add Ember&apos;s MCP server to Claude Code or Codex. It runs on stdio and only reads.</p>
-        <pre className={`${styles.artifact} ${styles.term}`}>
+      </Step>
+      <Step n={3} title="Connect your agent" text="Add Ember's MCP server to Claude Code or Codex. It runs on stdio and only reads.">
+        <pre className="mx-0 mt-4 mb-0 self-start overflow-x-auto rounded-button border border-line bg-bg p-3 text-xs/relaxed text-fg-2">
           <code>
-            <span className={styles.prompt}>$</span> claude mcp add ember \{"\n"}
+            <span className="text-fg-3">$</span> claude mcp add ember \{"\n"}
             {"    "}-e DATABASE_URL=&apos;postgresql://…&apos; \{"\n"}
             {"    "}-- python -m ember_mcp{"\n"}
-            <span className={styles.prompt}>$</span> codex mcp add ember \{"\n"}
+            <span className="text-fg-3">$</span> codex mcp add ember \{"\n"}
             {"    "}--env DATABASE_URL=&apos;postgresql://…&apos; \{"\n"}
             {"    "}-- python -m ember_mcp
           </code>
         </pre>
-      </li>
+      </Step>
     </ol>
   );
 }
 
 function Feature({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
-    <article className={styles.feature}>
-      <div className={styles.featureArt}>{children}</div>
-      <h3>{title}</h3>
-      <p>{text}</p>
+    <article className="row-[span_3] grid grid-rows-subgrid gap-2 bg-surface p-5 transition-[background-color] duration-180 hover:bg-surface-2">
+      <div className="mb-3 grid min-h-38 content-start text-xs">{children}</div>
+      <h3 className="text-base">{title}</h3>
+      <p className="text-sm text-pretty text-fg-2">{text}</p>
     </article>
   );
 }
@@ -141,61 +145,61 @@ function Feature({ title, text, children }: { title: string; text: string; child
 /** Six features, each shown with a small real artifact instead of an icon. */
 export function FeatureGrid({ data, hit }: { data: FeatureData; hit: { source: string; kind: string; object_id: string; title: string } }) {
   return (
-    <div className={styles.features}>
+    <div className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line max-1100:grid-cols-2 max-760:grid-cols-1">
       <Feature title="Decisions stay with the work" text="A decision made in Slack is linked to the tickets it's about, so an agent can find why, not just what.">
-        <div className={styles.decision}>
-          <div className={styles.decisionHead}>
+        <div className={artBox}>
+          <div className="flex items-center gap-2 text-fg-3">
             <SourceLogo source="slack" size={12} />
             <code>{data.decision.where}</code>
-            <span>{data.decision.who}</span>
+            <span className="ml-auto">{data.decision.who}</span>
           </div>
-          <p>{data.decision.text}</p>
-          <div className={styles.decisionKeys}>
+          <p className="line-clamp-3 text-sm text-pretty text-fg">{data.decision.text}</p>
+          <div className="flex gap-1.5">
             {data.decision.issues.map((k) => (
-              <code key={k}>{k}</code>
+              <code className={chip} key={k}>{k}</code>
             ))}
           </div>
         </div>
       </Feature>
 
       <Feature title="Status drift, with the evidence" text="When the ticket, the pull request and the thread disagree, Ember shows all three and the fix.">
-        <ol className={styles.timeline}>
+        <ol className={artBox}>
           {data.timeline.map((t, i) => (
-            <li key={i} data-hot={t.hot}>
+            <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-fg-2 data-[hot=true]:text-accent-text" key={i} data-hot={t.hot}>
               <SourceLogo source={t.source} size={12} />
-              <span>{t.text}</span>
-              <code>{t.when}</code>
+              <span className="truncate">{t.text}</span>
+              <code className="text-fg-3 in-data-[hot=true]:text-accent-text">{t.when}</code>
             </li>
           ))}
         </ol>
       </Feature>
 
       <Feature title="Search over MCP" text="Agents ask in plain words and get back the closest records by meaning, each with a snippet and a link to the source.">
-        <pre className={styles.json}>
+        <pre className="m-0 rounded-button border border-line bg-bg p-3 text-2xs/relaxed [word-break:break-word] whitespace-pre-wrap text-fg-2">
           <code>
             {"{ "}
-            <span>&quot;question&quot;</span>: &quot;saved cards&quot;, <span>&quot;k&quot;</span>: 3 {"}"}
+            <span className="text-fg">&quot;question&quot;</span>: &quot;saved cards&quot;, <span className="text-fg">&quot;k&quot;</span>: 3 {"}"}
             {"\n→ "}
             {"{ "}
-            <span>&quot;source&quot;</span>: &quot;{hit.source}&quot;, <span>&quot;kind&quot;</span>: &quot;{hit.kind}&quot;,{"\n    "}
-            <span>&quot;object_id&quot;</span>: &quot;{hit.object_id}&quot;,{"\n    "}
-            <span>&quot;title&quot;</span>: &quot;{hit.title.replace(/\*\*/g, "")}&quot; {"}"}
+            <span className="text-fg">&quot;source&quot;</span>: &quot;{hit.source}&quot;, <span className="text-fg">&quot;kind&quot;</span>: &quot;{hit.kind}&quot;,{"\n    "}
+            <span className="text-fg">&quot;object_id&quot;</span>: &quot;{hit.object_id}&quot;,{"\n    "}
+            <span className="text-fg">&quot;title&quot;</span>: &quot;{hit.title.replace(/\*\*/g, "")}&quot; {"}"}
           </code>
         </pre>
       </Feature>
 
       <Feature title="One person, every account" text="GitHub logins, Jira account ids and Slack users resolve to the same person in the graph.">
-        <div className={styles.person}>
-          <div className={styles.personHead}>
+        <div className="grid gap-3 rounded-button border border-line bg-bg p-3">
+          <div className="flex items-center gap-2">
             <Avatar name={data.person.name} />
-            <span>
-              <b>{data.person.name}</b>
-              <span>{data.person.title}</span>
+            <span className="grid">
+              <b className="text-sm font-medium">{data.person.name}</b>
+              <span className="text-fg-3">{data.person.title}</span>
             </span>
           </div>
-          <ul>
+          <ul className="grid gap-1.5">
             {data.person.accounts.map((a) => (
-              <li key={a.source}>
+              <li className={iconRow} key={a.source}>
                 <SourceLogo source={a.source} size={12} />
                 <code>{a.handle}</code>
               </li>
@@ -205,25 +209,25 @@ export function FeatureGrid({ data, hit }: { data: FeatureData; hit: { source: s
       </Feature>
 
       <Feature title="Two read-only tools" text="search finds records, get_record reads one in full. Neither can change anything in your tools.">
-        <ul className={styles.tools}>
-          <li>
-            <code>search</code>
-            <code className={styles.toolArgs}>question, k, sources</code>
+        <ul className={artBox}>
+          <li className="flex items-center gap-2">
+            <code className={chip}>search</code>
+            <code className="text-fg-3">question, k, sources</code>
           </li>
-          <li>
-            <code>get_record</code>
-            <code className={styles.toolArgs}>source, object_id</code>
+          <li className="flex items-center gap-2">
+            <code className={chip}>get_record</code>
+            <code className="text-fg-3">source, object_id</code>
           </li>
-          <li className={styles.toolNote}>
-            <code>readOnlyHint: true</code>
+          <li className="flex items-center gap-2">
+            <code className={chip}>readOnlyHint: true</code>
           </li>
         </ul>
       </Feature>
 
       <Feature title="A subgraph per source" text="Each tool's records live in their own subgraph per tenant, with people and cross-source links between them.">
-        <ul className={styles.subgraphs}>
+        <ul className="grid gap-1.5 rounded-button border border-line bg-bg p-3">
           {data.counts.subgraphs.map((g) => (
-            <li key={g}>
+            <li className={iconRow} key={g}>
               <SourceLogo source={g.split("_").pop() as SourceId} size={12} />
               <code>{g}</code>
             </li>
@@ -244,11 +248,7 @@ const ARCH_SOURCES = [
   { name: "Jira", Logo: JiraLogo },
   { name: "Slack", Logo: SlackLogo },
 ];
-const ARCH_AGENTS = [
-  { name: "Claude Code", Logo: ClaudeLogo },
-  { name: "Codex", Logo: CodexLogo },
-  { name: "Cursor", Logo: CursorLogo },
-];
+const ARCH_AGENTS = [AGENT.claude, AGENT.codex, AGENT.cursor];
 // The pipeline, from docs/ingestion/architecture.md, services/ and apps/mcp.
 const ARCH_STAGES = [
   { title: "Intake", detail: "POST /webhook", x: 168, w: 148 },
@@ -263,6 +263,24 @@ const AGENT_X = 960;
 function stack(n: number) {
   const top = ARCH.mid - (n * ARCH.side + (n - 1) * ARCH.gap) / 2;
   return Array.from({ length: n }, (_, i) => top + i * (ARCH.side + ARCH.gap) + ARCH.side / 2);
+}
+
+/** One side of the figure: boxes with a logo and a name. */
+function ArchSide({ boxes, x, w }: { boxes: Array<{ name: string; Logo: typeof GitHubLogo }>; x: number; w: number }) {
+  return stack(boxes.length).map((y, i) => {
+    const { name, Logo } = boxes[i];
+    return (
+      <g key={name} transform={`translate(${x} ${y - ARCH.side / 2})`}>
+        <rect className="fill-bg stroke-line-strong stroke-1" x={0.5} y={0.5} width={w - 1} height={ARCH.side - 1} rx={8} />
+        <g transform={`translate(14 ${ARCH.side / 2 - 8})`}>
+          <Logo size={16} />
+        </g>
+        <text className={archName} x={40} y={ARCH.side / 2 + 4.5}>
+          {name}
+        </text>
+      </g>
+    );
+  });
 }
 
 /** Sources → intake → enrich → Postgres + embeddings → MCP → agents, as one SVG. */
@@ -290,7 +308,7 @@ export function Architecture() {
     ...agt.map((y) => [AGENT_X, y]),
   ];
   return (
-    <PauseOffscreen className={styles.arch}>
+    <PauseOffscreen className="grid justify-items-center-safe overflow-x-auto rounded-lg border border-line bg-surface px-6 py-8 max-760:justify-items-start max-760:p-6 [&_svg]:block [&_svg]:overflow-visible">
       <svg
         width={ARCH.w}
         height={ARCH.h}
@@ -300,51 +318,31 @@ export function Architecture() {
       >
         <defs>
           <linearGradient id="arch-flow" gradientUnits="userSpaceOnUse" x1={SOURCE_W} y1="0" x2={AGENT_X} y2="0">
-            <stop offset="0" className={styles.archFrom} />
-            <stop offset="1" className={styles.archTo} />
+            <stop offset="0" className="[stop-color:var(--color-fg-3)]" />
+            <stop offset="1" className="[stop-color:var(--color-accent)]" />
           </linearGradient>
         </defs>
-        {ARCH_SOURCES.map(({ name, Logo }, i) => (
-          <g key={name} transform={`translate(0 ${src[i] - ARCH.side / 2})`}>
-            <rect className={styles.archBox} x={0.5} y={0.5} width={SOURCE_W - 1} height={ARCH.side - 1} rx={8} />
-            <g transform={`translate(14 ${ARCH.side / 2 - 8})`}>
-              <Logo size={16} />
-            </g>
-            <text className={styles.archName} x={40} y={ARCH.side / 2 + 4.5}>
-              {name}
-            </text>
-          </g>
-        ))}
+        <ArchSide boxes={ARCH_SOURCES} x={0} w={SOURCE_W} />
         {ARCH_STAGES.map((s) => (
           <g key={s.title} transform={`translate(${s.x} ${ARCH.mid - ARCH.stage / 2})`}>
-            <rect className={styles.archBox} data-hot={s.hot} x={0.5} y={0.5} width={s.w - 1} height={ARCH.stage - 1} rx={8} />
-            <text className={styles.archName} x={14} y={27}>
+            <rect className="fill-bg stroke-line-strong stroke-1 data-[hot=true]:stroke-accent-border" data-hot={s.hot} x={0.5} y={0.5} width={s.w - 1} height={ARCH.stage - 1} rx={8} />
+            <text className={archName} x={14} y={27}>
               {s.title}
             </text>
-            <text className={styles.archDetail} x={14} y={46}>
+            <text className="fill-fg-2 font-mono text-2xs" x={14} y={46}>
               {s.detail}
             </text>
           </g>
         ))}
-        {ARCH_AGENTS.map(({ name, Logo }, i) => (
-          <g key={name} transform={`translate(${AGENT_X} ${agt[i] - ARCH.side / 2})`}>
-            <rect className={styles.archBox} x={0.5} y={0.5} width={ARCH.w - AGENT_X - 1} height={ARCH.side - 1} rx={8} />
-            <g transform={`translate(14 ${ARCH.side / 2 - 8})`}>
-              <Logo size={16} />
-            </g>
-            <text className={styles.archName} x={40} y={ARCH.side / 2 + 4.5}>
-              {name}
-            </text>
-          </g>
-        ))}
+        <ArchSide boxes={ARCH_AGENTS} x={AGENT_X} w={ARCH.w - AGENT_X} />
         {legs.map((l, i) => (
           <g key={i} style={{ ["--step" as string]: l.step }}>
-            <path className={styles.archLink} d={l.d} pathLength={1} />
-            <path className={styles.archPulse} d={l.d} pathLength={1} />
+            <path className="animate-[arch-draw_900ms_var(--ease-out)_calc(var(--step)_*_120ms)_both] fill-none stroke-[url(#arch-flow)] stroke-[1.5] [stroke-dasharray:1] [stroke-linecap:round]" d={l.d} pathLength={1} />
+            <path className="animate-[arch-pulse_3.6s_linear_calc(1200ms_+_var(--step)_*_450ms)_infinite] fill-none stroke-accent stroke-[1.5] opacity-0 [stroke-dasharray:0.18_1.2] [stroke-dashoffset:0.18] [stroke-linecap:round]" d={l.d} pathLength={1} />
           </g>
         ))}
         {ends.map(([x, y], i) => (
-          <circle key={i} className={styles.archDot} cx={q(x)} cy={q(y)} r={2.5} />
+          <circle key={i} className="fill-[url(#arch-flow)]" cx={q(x)} cy={q(y)} r={2.5} />
         ))}
       </svg>
     </PauseOffscreen>
@@ -360,18 +358,18 @@ const COMPARE = [
 
 export function BeforeAfter() {
   return (
-    <table className={styles.compare}>
+    <table className="w-full table-fixed border-separate [border-spacing:0] overflow-hidden rounded-lg border border-line bg-surface text-sm">
       <thead>
         <tr>
-          <th scope="col">Without Ember</th>
-          <th scope="col">With Ember</th>
+          <th className={headCell} scope="col">Without Ember</th>
+          <th className={headCell} scope="col">With Ember</th>
         </tr>
       </thead>
       <tbody>
         {COMPARE.map(([before, after]) => (
-          <tr key={before}>
-            <td>{before}</td>
-            <td>{after}</td>
+          <tr className="group" key={before}>
+            <td className={cell}>{before}</td>
+            <td className={cell}>{after}</td>
           </tr>
         ))}
       </tbody>
@@ -404,11 +402,11 @@ const FAQ = [
 
 export function Faq() {
   return (
-    <div className={styles.faq}>
+    <div className="overflow-hidden rounded-lg border border-line bg-surface">
       {FAQ.map(([q, a]) => (
-        <details key={q}>
-          <summary>{q}</summary>
-          <p>{a}</p>
+        <details className="not-first:border-t not-first:border-t-line" key={q}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium transition-[background-color] after:font-mono after:text-fg-3 after:transition-[transform] after:duration-180 after:content-['+'] hover:bg-surface-2 focus-visible:-outline-offset-2 in-open:after:transform-[rotate(45deg)] [&::-webkit-details-marker]:hidden">{q}</summary>
+          <p className="max-w-160 px-5 pb-5 text-sm/relaxed text-fg-2">{a}</p>
         </details>
       ))}
     </div>

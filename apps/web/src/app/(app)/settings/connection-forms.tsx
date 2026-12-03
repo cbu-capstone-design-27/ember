@@ -4,15 +4,15 @@
 // then posts to the server action, which checks the caller's role again.
 
 import { useFormStatus } from "react-dom";
+import { BusyButton } from "../../../components/ui.tsx";
 import { disconnectConnection } from "./connection-actions.ts";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn btn-ghost btn-sm" disabled={pending}>
-      {pending && <span className="spinner" aria-hidden="true" />}
+    <BusyButton busy={pending} type="submit" className="btn btn-ghost btn-sm" disabled={pending}>
       Disconnect
-    </button>
+    </BusyButton>
   );
 }
 

@@ -22,7 +22,7 @@
 // Server only: it holds the tokens and both key rings.
 
 import type pg from "pg";
-import { connectAccount } from "./connections.ts";
+import { connectAccount, httpsUrl, transaction } from "./connections.ts";
 import { KeyRing, loadCredential, storeCredential } from "./source-credentials.ts";
 
 export const SOURCE = "gitlab";
@@ -46,14 +46,8 @@ export interface GitLabConnectConfig {
 
 /** Intake's address for GitLab, or null while it isn't set (Connect GitLab is then unavailable). */
 export function gitlabConnectConfig(env: Record<string, string | undefined> = process.env): GitLabConnectConfig | null {
-  const webhookUrl = env.GITLAB_WEBHOOK_URL?.trim();
-  if (!webhookUrl) return null;
-  try {
-    if (new URL(webhookUrl).protocol !== "https:") return null;
-  } catch {
-    return null;
-  }
-  return { webhookUrl };
+  const webhookUrl = httpsUrl(env.GITLAB_WEBHOOK_URL);
+  return webhookUrl ? { webhookUrl } : null;
 }
 
 export interface Instance {
@@ -69,12 +63,8 @@ export interface Instance {
  */
 export function parseInstance(raw: string): Instance | null {
   const text = raw.trim().replace(/\/+$/, "") || DEFAULT_INSTANCE;
-  let url: URL;
-  try {
-    url = new URL(text);
-  } catch {
-    return null;
-  }
+  const url = URL.parse(text);
+  if (!url) return null;
   if (url.protocol !== "https:" || !url.hostname || url.username || url.password || url.search || url.hash) return null;
   const path = url.pathname.replace(/\/+$/, "");
   if (path.endsWith(API_PREFIX)) return null;
@@ -368,39 +358,22 @@ export async function addSigningToken(
   const token = parseSigningToken(input.token);
   if (!token) return { ok: false, reason: "invalid-signing-token" };
   const row = { source: SOURCE, accountId: input.accountId };
-  const client = await pool.connect();
-  try {
-    await client.query("begin");
+  return transaction(pool, async (client): Promise<AddSigningTokenResult> => {
     // The connection's row, locked, so two pastes at once both land and a Disconnect waits
     const { rowCount } = await client.query(
       `select 1 from public.installations
        where source = $1 and account_id = $2 and tenant = $3 and disconnected_at is null for update`,
       [SOURCE, input.accountId, input.tenant],
     );
-    if (!rowCount) {
-      await client.query("rollback");
-      return { ok: false, reason: "not-found" };
-    }
+    if (!rowCount) return { ok: false, reason: "not-found" };
     const stored = await loadCredential(client, webhookRing, row);
     const tokens = Array.isArray(stored?.signing_tokens) ? stored.signing_tokens.filter((t): t is string => typeof t === "string") : [];
-    if (tokens.includes(token)) {
-      await client.query("rollback");
-      return { ok: true, count: tokens.length, already: true };
-    }
-    if (tokens.length >= MAX_SIGNING_TOKENS) {
-      await client.query("rollback");
-      return { ok: false, reason: "limit" };
-    }
+    if (tokens.includes(token)) return { ok: true, count: tokens.length, already: true };
+    if (tokens.length >= MAX_SIGNING_TOKENS) return { ok: false, reason: "limit" };
     tokens.push(token);
     await storeCredential(client, webhookRing, row, { signing_tokens: tokens });
-    await client.query("commit");
     return { ok: true, count: tokens.length, already: false };
-  } catch (error) {
-    await client.query("rollback").catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 /** How many webhooks' signing tokens a connected group of this tenant has, or null when it isn't one. */

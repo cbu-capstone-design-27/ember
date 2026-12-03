@@ -1,8 +1,9 @@
-// What every Connect route shares (ADR 0010): the app's address, the
-// signed-in member who may connect sources, the Postgres pool, and the cookie
-// settings. Each source's folder adds its own paths and notices. Server only.
+// What every Connect page, action and route shares (ADR 0010): the app's
+// address, the signed-in member who may connect sources, the Postgres pool and
+// the key rings. flow.ts adds the OAuth round trip. Server only.
 
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
+import { redirect } from "next/navigation";
 import type pg from "pg";
 import { activeOrganizationId, getAuth } from "../../lib/auth.ts";
 import { isPostgresDatabase } from "../../lib/db.ts";
@@ -15,11 +16,6 @@ import { KEY_RING_ENV, KeyRing, type CredentialKind } from "../../lib/source-cre
  */
 export function appOrigin(request: NextRequest): string {
   return process.env.BETTER_AUTH_URL ? new URL(process.env.BETTER_AUTH_URL).origin : request.nextUrl.origin;
-}
-
-/** `path` on the app's address, as registered with the source as its callback. */
-export function absoluteUrl(request: NextRequest, path: string): string {
-  return new URL(path, appOrigin(request)).toString();
 }
 
 /**
@@ -44,14 +40,6 @@ export function onMainAddress(request: NextRequest): URL | null {
   return new URL(request.nextUrl.pathname + request.nextUrl.search, main.origin);
 }
 
-/** Settings, scrolled to Connections, with the query a notice is read from (settings/page.tsx). */
-export function settingsUrl(request: NextRequest, query: Record<string, string>): URL {
-  const url = new URL("/settings", appOrigin(request));
-  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-  url.hash = "connections";
-  return url;
-}
-
 /** The ingestion database, or null on SQLite, which has no `installations`. */
 export function ingestionPool(): pg.Pool | null {
   const { database } = getAuth().options;
@@ -68,30 +56,20 @@ export function keyRing(kind: CredentialKind): KeyRing | null {
   }
 }
 
-/** The api key ring connected credentials are sealed with (Jira, Slack, GitLab), or null while it isn't set. */
-export function apiKeyRing(): KeyRing | null {
-  return keyRing("api");
+/** A source's config with the api key ring its credentials are sealed with, or null while either isn't set. */
+export function withApiRing<C extends object>(config: C | null): (C & { ring: KeyRing }) | null {
+  const ring = config && keyRing("api");
+  return ring ? { ...config, ring } : null;
+}
+
+/** For a server action: back to Settings, scrolled to Connections, with the query a notice is read from (settings/page.tsx). */
+export function backToSettings(query: Record<string, string>): never {
+  redirect(`/settings?${new URLSearchParams(query)}#connections`);
 }
 
 /** The key the state and picker cookies are signed with: Better Auth's secret. */
 export async function cookieSecret(): Promise<string> {
   return (await getAuth().$context).secret;
-}
-
-/** A connect cookie, sent only to `path` (one source's routes). */
-export function cookieOptions(request: NextRequest, maxAge: number, path: string) {
-  return {
-    httpOnly: true,
-    // The source's redirect back is a top-level GET from another site: Lax still sends the cookie
-    sameSite: "lax" as const,
-    secure: appOrigin(request).startsWith("https:"),
-    path,
-    maxAge,
-  };
-}
-
-export function clearCookie(response: NextResponse, name: string, path: string) {
-  response.cookies.set(name, "", { path, maxAge: 0 });
 }
 
 export interface Connector {
@@ -118,15 +96,4 @@ export async function connector(
   if (!membership) return { ok: false, reason: "forbidden" };
   if (!canConnectSources(membership.role)) return { ok: false, reason: "forbidden" };
   return { ok: true, value: { userId: session.user.id, membership } };
-}
-
-/**
- * Where to send someone who may not start a connect round trip: log-in, or
- * Settings with `forbidden`. Log-in goes back to
- * Settings, not here: it follows `next` with a client-side navigation, which
- * can't follow a route's redirect to another site.
- */
-export function refuseConnector(request: NextRequest, reason: "signed-out" | "forbidden", forbidden: URL): NextResponse {
-  if (reason === "signed-out") return NextResponse.redirect(new URL("/login?next=%2Fsettings", appOrigin(request)));
-  return NextResponse.redirect(forbidden);
 }

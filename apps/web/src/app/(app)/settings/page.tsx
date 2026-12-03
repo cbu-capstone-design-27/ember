@@ -1,118 +1,100 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import type { ReactNode } from "react";
 import { SourcesForm } from "../../../components/source-picker.tsx";
 import { SignOutButton } from "../../../components/nav.tsx";
 import { getAuth } from "../../../lib/auth.ts";
 import { listConnections, type Connection } from "../../../lib/connections.ts";
 import { githubAppConfig, GITHUB_WEB } from "../../../lib/github-connect.ts";
 import { gitlabConnectConfig } from "../../../lib/gitlab-connect.ts";
-import { jiraAppConfig } from "../../../lib/jira-connect.ts";
-import { isTeamId, slackAppConfig } from "../../../lib/slack-connect.ts";
 import { canConnectSources, canInvite, invitationsOf, isEmberAdmin } from "../../../lib/organizations.ts";
-import { apiKeyRing, ingestionPool, keyRing } from "../../connect/server.ts";
+import { SOURCE_LABEL } from "../../../lib/workspace/graph.ts";
+import { jira } from "../../connect/jira/flow.ts";
+import { ingestionPool, keyRing } from "../../connect/server.ts";
+import { slack } from "../../connect/slack/flow.ts";
+import type { SourceId } from "../../../lib/sources.ts";
 import { requireOrganization } from "../../../lib/session.ts";
 import { DisconnectForm } from "./connection-forms.tsx";
 import { PasswordForm, PreviewDataForm, ProfileForm } from "./forms.tsx";
 import { InvitationList, InviteForm, TenantLinkForm } from "./organization-forms.tsx";
-import styles from "./settings.module.css";
+import { Empty, List, ListRow, Section, SettingsPage } from "./section.tsx";
 
+const connectActions = "flex flex-wrap items-center gap-2 border-t border-t-line p-4";
 export const metadata: Metadata = { title: "Settings" };
 
 const DATE = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 const SHORT_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-/** What the Connect GitHub routes report back (connect/github, `?github=`). `{account}` is the GitHub login. */
-const GITHUB_NOTICES: Record<string, { error: boolean; text: string }> = {
-  connected: { error: false, text: "Connected {account}. Deliveries GitHub already sent for it are on their way to the graph." },
-  requested: {
-    error: false,
-    text: "GitHub sent your install request to an owner of that organization. Once they approve it, come back and use Connect an existing installation.",
+/**
+ * What the connect routes and pickers report back, as `?<source>=<key>`.
+ * `{account}` is what ACCOUNT makes of `?account=`. Keys outside SUCCESS are errors.
+ */
+const NOTICES: Record<"github" | "jira" | "slack", Record<string, string>> = {
+  github: {
+    connected: "Connected {account}. Deliveries GitHub already sent for it are on their way to the graph.",
+    requested:
+      "GitHub sent your install request to an owner of that organization. Once they approve it, come back and use Connect an existing installation.",
+    installed:
+      "The App was installed from GitHub's own page, so Ember can't tell which organization it is for. Use Connect an existing installation to pick it.",
+    expired: "That GitHub sign-in expired, or started in another browser. Start again.",
+    cancelled: "GitHub sign-in was cancelled.",
+    "not-yours": "GitHub doesn't list that installation for your account, so it wasn't connected.",
+    "other-tenant": "{account} is connected to another Ember organization. An account can't move between organizations.",
+    unavailable: "Connecting GitHub isn't set up on this server.",
+    none: "No installation was selected, so nothing was connected.",
+    error: "GitHub didn't answer as expected. Try again.",
   },
-  installed: {
-    error: false,
-    text: "The App was installed from GitHub's own page, so Ember can't tell which organization it is for. Use Connect an existing installation to pick it.",
+  jira: {
+    connected: "Connected {account}. Jira now sends changes to the projects you ticked. Earlier issues arrive with the backfill.",
+    expired: "That Jira consent expired, or started in another browser. Start again.",
+    cancelled: "Jira consent was cancelled.",
+    scopes: "Atlassian granted Ember fewer permissions than it needs. Ask an Ember operator to check the app's scopes.",
+    "no-sites": "The Atlassian account you consented with can't use any Jira site.",
+    "other-tenant": "{account} is connected to another Ember organization. A site can't move between organizations.",
+    limit:
+      "Jira refused another webhook for {account}: it allows 5 per app for each Jira user. Consent as another user, or disconnect an earlier connection first.",
+    unavailable: "Connecting Jira isn't set up on this server.",
+    error: "Jira didn't answer as expected, so {account} wasn't connected. Try again.",
   },
-  expired: { error: true, text: "That GitHub sign-in expired, or started in another browser. Start again." },
-  cancelled: { error: true, text: "GitHub sign-in was cancelled." },
-  "not-yours": { error: true, text: "GitHub doesn't list that installation for your account, so it wasn't connected." },
-  "other-tenant": { error: true, text: "{account} is connected to another Ember organization. An account can't move between organizations." },
-  forbidden: { error: true, text: "Only owners and admins of this organization can connect sources." },
-  unavailable: { error: true, text: "Connecting GitHub isn't set up on this server." },
-  none: { error: true, text: "No installation was selected, so nothing was connected." },
-  error: { error: true, text: "GitHub didn't answer as expected. Try again." },
+  slack: {
+    connected:
+      "Connected {account}. Ember reads the channels its bot is invited to: add it with /invite @Ember in each one. Earlier messages arrive with the backfill.",
+    reconnected: "Reconnected {account} with a new bot token.",
+    expired: "That Slack install expired, or started in another browser. Start again.",
+    cancelled: "The Slack install was cancelled.",
+    scopes: "Slack granted Ember fewer permissions than it needs. Ask an Ember operator to check the Slack app's bot scopes.",
+    enterprise: "That was an install across a whole Enterprise Grid organization, which Ember doesn't support. Install it into one workspace instead.",
+    "other-tenant": "That workspace is connected to another Ember organization. A workspace can't move between organizations.",
+    unavailable: "Connecting Slack isn't set up on this server.",
+    error: "Slack didn't answer as expected, so the workspace wasn't connected. Try again.",
+  },
 };
+const FORBIDDEN = "Only owners and admins of this organization can connect sources.";
+const SUCCESS = new Set(["connected", "reconnected", "requested", "installed"]);
 
-function githubNotice(params: { github?: string | string[]; account?: string | string[] }) {
-  const key = typeof params.github === "string" ? params.github : undefined;
-  const notice = key ? GITHUB_NOTICES[key] : undefined;
-  if (!notice) return null;
-  // GitHub logins only, comma-separated: the URL is the browser's, so it can't put other text here
-  const logins = typeof params.account === "string" ? params.account.split(", ") : [];
-  const valid = logins.length > 0 && logins.every((login) => /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login));
-  const account = valid ? logins.join(", ") : "the account";
-  return { error: notice.error, text: notice.text.replace("{account}", account) };
+/** The account a notice names. The URL is the browser's, so only what can be an account's name gets on the page. */
+const ACCOUNT: Record<keyof typeof NOTICES, (account: string, connections: Connection[]) => string | null | undefined> = {
+  // GitHub logins, comma-separated
+  github: (account) => (account.split(", ").every((login) => /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login)) ? account : null),
+  // A host name
+  jira: (account) => (/^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/.test(account) ? account : null),
+  // A team id: the workspace's name comes from this tenant's own connections
+  slack: (account, connections) => connections.find((c) => c.source === "slack" && c.accountId === account)?.label,
+};
+const UNNAMED = { github: "the account", jira: "the site", slack: "the workspace" };
+
+function connectNotice(params: SettingsParams, connections: Connection[]): Notice | null {
+  for (const source of ["github", "jira", "slack"] as const) {
+    const key = params[source];
+    const text = typeof key !== "string" ? undefined : key === "forbidden" ? FORBIDDEN : NOTICES[source][key];
+    if (!text) continue;
+    const account = typeof params.account === "string" ? ACCOUNT[source](params.account, connections) : null;
+    return { error: !SUCCESS.has(key as string), text: text.replace("{account}", account ?? UNNAMED[source]) };
+  }
+  return null;
 }
 
-/** What the Connect Jira routes report back (connect/jira, `?jira=`). `{account}` is the site's host. */
-const JIRA_NOTICES: Record<string, { error: boolean; text: string }> = {
-  connected: {
-    error: false,
-    text: "Connected {account}. Jira now sends changes to the projects you ticked. Earlier issues arrive with the backfill.",
-  },
-  expired: { error: true, text: "That Jira consent expired, or started in another browser. Start again." },
-  cancelled: { error: true, text: "Jira consent was cancelled." },
-  scopes: { error: true, text: "Atlassian granted Ember fewer permissions than it needs. Ask an Ember operator to check the app's scopes." },
-  "no-sites": { error: true, text: "The Atlassian account you consented with can't use any Jira site." },
-  "other-tenant": { error: true, text: "{account} is connected to another Ember organization. A site can't move between organizations." },
-  limit: {
-    error: true,
-    text: "Jira refused another webhook for {account}: it allows 5 per app for each Jira user. Consent as another user, or disconnect an earlier connection first.",
-  },
-  forbidden: { error: true, text: "Only owners and admins of this organization can connect sources." },
-  unavailable: { error: true, text: "Connecting Jira isn't set up on this server." },
-  error: { error: true, text: "Jira didn't answer as expected, so {account} wasn't connected. Try again." },
-};
-
-function jiraNotice(params: { jira?: string | string[]; account?: string | string[] }) {
-  const key = typeof params.jira === "string" ? params.jira : undefined;
-  const notice = key ? JIRA_NOTICES[key] : undefined;
-  if (!notice) return null;
-  // A host name only: the URL is the browser's, so it can't put other text here
-  const host = typeof params.account === "string" && /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/.test(params.account) ? params.account : "the site";
-  return { error: notice.error, text: notice.text.replace("{account}", host) };
-}
-
-/** What the Connect Slack routes report back (connect/slack, `?slack=`). `{account}` is the workspace's name. */
-const SLACK_NOTICES: Record<string, { error: boolean; text: string }> = {
-  connected: {
-    error: false,
-    text: "Connected {account}. Ember reads the channels its bot is invited to: add it with /invite @Ember in each one. Earlier messages arrive with the backfill.",
-  },
-  reconnected: { error: false, text: "Reconnected {account} with a new bot token." },
-  expired: { error: true, text: "That Slack install expired, or started in another browser. Start again." },
-  cancelled: { error: true, text: "The Slack install was cancelled." },
-  scopes: { error: true, text: "Slack granted Ember fewer permissions than it needs. Ask an Ember operator to check the Slack app's bot scopes." },
-  enterprise: {
-    error: true,
-    text: "That was an install across a whole Enterprise Grid organization, which Ember doesn't support. Install it into one workspace instead.",
-  },
-  "other-tenant": { error: true, text: "That workspace is connected to another Ember organization. A workspace can't move between organizations." },
-  forbidden: { error: true, text: "Only owners and admins of this organization can connect sources." },
-  unavailable: { error: true, text: "Connecting Slack isn't set up on this server." },
-  error: { error: true, text: "Slack didn't answer as expected, so the workspace wasn't connected. Try again." },
-};
-
-/** The workspace's name comes from this tenant's own connections, by the team id in the URL. */
-function slackNotice(params: { slack?: string | string[]; account?: string | string[] }, connections: Connection[]) {
-  const key = typeof params.slack === "string" ? params.slack : undefined;
-  const notice = key ? SLACK_NOTICES[key] : undefined;
-  if (!notice) return null;
-  const teamId = isTeamId(params.account) ? params.account : null;
-  const workspace = connections.find((c) => c.source === "slack" && c.accountId === teamId);
-  return { error: notice.error, text: notice.text.replace("{account}", workspace?.label ?? "the workspace") };
-}
-
-const SOURCE_NAMES: Record<string, string> = { github: "GitHub", jira: "Jira", slack: "Slack", gitlab: "GitLab", teams: "Teams" };
+const SOURCE_NAMES: Record<string, string> = SOURCE_LABEL;
 
 function sourceName(source: string): string {
   return SOURCE_NAMES[source] ?? source;
@@ -131,64 +113,46 @@ const DISCONNECT_NOTICES: Record<string, string> = {
   error: "That request was incomplete. Try again.",
 };
 
-interface DisconnectNotice {
+interface Notice {
   error: boolean;
   text: string;
   /** Where to finish on the source's side, when Ember can't remove its hook itself. */
   link?: { href: string; text: string };
 }
 
+/** What a disconnect did, after "Ember stopped ingesting it", by source and what became of its hook. */
+function disconnected(c: Connection, hook: unknown): string {
+  switch (hook === "deleted" || hook === "failed" ? `${c.source} ${hook}` : c.source) {
+    case "jira deleted":
+      return ", deleted its Jira webhook, and deleted its tokens. The Jira user who consented can also remove Ember from their Atlassian account's connected apps.";
+    case "jira failed":
+      return " and deleted its tokens, but couldn't delete its Jira webhook. The webhook stops on its own within 30 days. Until then, Ember stores what it sends without assigning it to an organization.";
+    case "slack deleted":
+      return ", uninstalled its Slack app from the workspace, and deleted its bot token.";
+    case "slack failed":
+      return " and deleted its bot token, but couldn't uninstall its Slack app. Until a workspace admin removes Ember under Settings & administration, Manage apps, Slack keeps sending events, which Ember stores without assigning them to an organization.";
+  }
+  if (c.source === "gitlab")
+    return " and deleted its access token and webhook signing tokens. Remove Ember's webhook from the group or its projects in GitLab: until then Ember refuses what it sends, and GitLab turns the webhook off after 40 refusals.";
+  if (c.source === "github")
+    return `. The ember-ingest App is still installed, so GitHub keeps sending events. Ember stores them without assigning them to an organization. To stop them, uninstall the App: choose ${connectionName(c)}, then Uninstall.`;
+  return ` and deleted its stored credentials. If ${sourceName(c.source)} still has a webhook pointing at Ember, remove it there.`;
+}
+
 /**
  * The notice after a disconnect. The account is looked up among this
  * tenant's own connections, so the URL can't put other text on the page.
  */
-function disconnectNotice(params: SettingsParams, connections: Connection[], githubSlug: string): DisconnectNotice | null {
+function disconnectNotice(params: SettingsParams, connections: Connection[], githubSlug: string): Notice | null {
   const key = typeof params.disconnect === "string" ? params.disconnect : undefined;
   if (!key) return null;
   if (key !== "done") return DISCONNECT_NOTICES[key] ? { error: true, text: DISCONNECT_NOTICES[key] } : null;
   const c = connections.find((x) => x.source === params.source && x.accountId === params.account);
   if (!c?.disconnectedAt) return null;
-  const name = connectionName(c);
-  if (c.source === "jira" && params.hook === "deleted") {
-    return {
-      error: false,
-      text: `Disconnected ${name}. Ember stopped ingesting it, deleted its Jira webhook, and deleted its tokens. The Jira user who consented can also remove Ember from their Atlassian account's connected apps.`,
-    };
-  }
-  if (c.source === "jira" && params.hook === "failed") {
-    return {
-      error: false,
-      text: `Disconnected ${name}. Ember stopped ingesting it and deleted its tokens, but couldn't delete its Jira webhook. The webhook stops on its own within 30 days. Until then, Ember stores what it sends without assigning it to an organization.`,
-    };
-  }
-  if (c.source === "slack" && params.hook === "deleted") {
-    return {
-      error: false,
-      text: `Disconnected ${name}. Ember stopped ingesting it, uninstalled its Slack app from the workspace, and deleted its bot token.`,
-    };
-  }
-  if (c.source === "slack" && params.hook === "failed") {
-    return {
-      error: false,
-      text: `Disconnected ${name}. Ember stopped ingesting it and deleted its bot token, but couldn't uninstall its Slack app. Until a workspace admin removes Ember under Settings & administration, Manage apps, Slack keeps sending events, which Ember stores without assigning them to an organization.`,
-    };
-  }
-  if (c.source === "gitlab") {
-    return {
-      error: false,
-      text: `Disconnected ${name}. Ember stopped ingesting it and deleted its access token and webhook signing tokens. Remove Ember's webhook from the group or its projects in GitLab: until then Ember refuses what it sends, and GitLab turns the webhook off after 40 refusals.`,
-    };
-  }
-  if (c.source === "github") {
-    return {
-      error: false,
-      text: `Disconnected ${name}. Ember stopped ingesting it. The ember-ingest App is still installed, so GitHub keeps sending events. Ember stores them without assigning them to an organization. To stop them, uninstall the App: choose ${name}, then Uninstall.`,
-      link: { href: `${GITHUB_WEB}/apps/${githubSlug}/installations/new`, text: "Uninstall on GitHub" },
-    };
-  }
   return {
     error: false,
-    text: `Disconnected ${name}. Ember stopped ingesting it and deleted its stored credentials. If ${sourceName(c.source)} still has a webhook pointing at Ember, remove it there.`,
+    text: `Disconnected ${connectionName(c)}. Ember stopped ingesting it${disconnected(c, params.hook)}`,
+    link: c.source === "github" ? { href: `${GITHUB_WEB}/apps/${githubSlug}/installations/new`, text: "Uninstall on GitHub" } : undefined,
   };
 }
 
@@ -209,7 +173,30 @@ type SettingsParams = {
   source?: string | string[];
 };
 
-export default async function SettingsPage({
+/** One source's connect button, or what the server is missing for it (null: the ingestion database). */
+function ConnectRow(props: { source: SourceId; ready: boolean; needs: string | null; hint: string; children?: ReactNode }) {
+  const name = SOURCE_LABEL[props.source];
+  if (!props.ready) {
+    return (
+      <div className={connectActions}>
+        <span className="field-hint mr-auto">
+          {`Connecting ${name} needs ${props.needs ?? "the Postgres database ingestion uses"}.`}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className={connectActions}>
+      <span className="field-hint mr-auto">{props.hint}</span>
+      {props.children}
+      <a className="btn btn-primary" href={`/connect/${props.source}`}>
+        {`Connect ${name}`}
+      </a>
+    </div>
+  );
+}
+
+export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<SettingsParams>;
@@ -228,61 +215,36 @@ export default async function SettingsPage({
   ]);
   const params = await searchParams;
   const githubApp = githubAppConfig();
-  const notice: DisconnectNotice | null =
-    githubNotice(params) ?? jiraNotice(params) ?? slackNotice(params, connections) ?? disconnectNotice(params, connections, githubApp?.slug ?? "ember-ingest");
+  const notice = connectNotice(params, connections) ?? disconnectNotice(params, connections, githubApp?.slug ?? "ember-ingest");
   const canConnect = canConnectSources(org.role);
-  const githubReady = pool !== null && githubApp !== null;
-  const jiraReady = pool !== null && jiraAppConfig() !== null && apiKeyRing() !== null;
-  const slackReady = pool !== null && slackAppConfig() !== null && apiKeyRing() !== null;
   const gitlabReady = pool !== null && gitlabConnectConfig() !== null && keyRing("api") !== null && keyRing("webhook") !== null;
   const memberNames = new Map(members.map((m) => [m.user.id, m.user.name]));
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <h1>Settings</h1>
-      </header>
+    <SettingsPage title="Settings">
 
-      <section className={styles.section} aria-labelledby="profile">
-        <div className={styles.aside}>
-          <h2 id="profile">Profile</h2>
-        </div>
+      <Section id="profile" title="Profile">
         <ProfileForm name={user.name} email={user.email} memberSince={DATE.format(user.createdAt)} />
-      </section>
+      </Section>
 
-      <section id="organization" className={styles.section} aria-labelledby="organization-title">
-        <div className={styles.aside}>
-          <h2 id="organization-title">Organization</h2>
-        </div>
-        <dl className={styles.facts}>
-          <div>
-            <dt>Name</dt>
-            <dd>{org.name}</dd>
-          </div>
-          <div>
-            <dt>Slug</dt>
-            <dd>
-              <code>{org.slug}</code>
-            </dd>
-          </div>
-          <div>
-            <dt>Tenant</dt>
-            <dd>
-              <code>{org.tenant}</code>
-            </dd>
-          </div>
-          <div>
-            <dt>Your role</dt>
-            <dd>{org.role}</dd>
-          </div>
+      <Section id="organization-title" anchor="organization" title="Organization">
+        <dl className="m-0 grid grid-cols-4 gap-4 p-4 text-sm max-600:grid-cols-1">
+          {[
+            ["Name", org.name],
+            ["Slug", <code key="slug">{org.slug}</code>],
+            ["Tenant", <code key="tenant">{org.tenant}</code>],
+            ["Your role", org.role],
+          ].map(([label, value]) => (
+            <div key={label as string}>
+              <dt className="text-xs text-fg-3">{label}</dt>
+              <dd className="mx-0 mt-0.5 mb-0 truncate">{value}</dd>
+            </div>
+          ))}
         </dl>
-      </section>
+      </Section>
 
-      <section id="connections" className={styles.section} aria-labelledby="connections-title">
-        <div className={styles.aside}>
-          <h2 id="connections-title">Connections</h2>
-        </div>
+      <Section id="connections-title" anchor="connections" title="Connections">
         {notice && (
-          <p className={`alert ${notice.error ? "alert-error" : ""} ${styles.notice}`} role={notice.error ? "alert" : "status"}>
+          <p className={`alert ${notice.error ? "alert-error" : ""} m-4`} role={notice.error ? "alert" : "status"}>
             {notice.text}
             {notice.link && (
               <>
@@ -295,19 +257,21 @@ export default async function SettingsPage({
           </p>
         )}
         {connections.length > 0 ? (
-          <ul className={styles.list} role="list">
+          <List>
             {connections.map((c) => (
-              <li key={`${c.source}:${c.accountId}`} className={styles.listRow}>
-                <div className={styles.listText}>
-                  <b>{connectionName(c)}</b>
-                  <span>
+              <ListRow
+                key={`${c.source}:${c.accountId}`}
+                title={connectionName(c)}
+                detail={
+                  <>
                     {sourceName(c.source)}
                     {c.source === "github" ? ` · installation ${c.accountId}` : c.label && c.label !== c.accountId ? ` · ${c.accountId}` : ""} · connected{" "}
                     {SHORT_DATE.format(c.addedAt)} by {connectedByName(c, memberNames)}
                     {c.disconnectedAt && ` · disconnected ${SHORT_DATE.format(c.disconnectedAt)}`}
-                  </span>
-                </div>
-                <div className={styles.listActions}>
+                  </>
+                }
+              >
+                <div className="flex gap-1">
                   {c.disconnectedAt ? <span className="badge badge-danger">disconnected</span> : <span className="badge">connected</span>}
                   {canConnect && !c.disconnectedAt && c.source === "gitlab" && gitlabReady && (
                     <a className="btn btn-ghost btn-sm" href={`/connect/gitlab?account=${encodeURIComponent(c.accountId)}`}>
@@ -318,169 +282,97 @@ export default async function SettingsPage({
                     <DisconnectForm organizationId={org.id} source={c.source} accountId={c.accountId} name={connectionName(c)} />
                   )}
                 </div>
-              </li>
+              </ListRow>
             ))}
-          </ul>
+          </List>
         ) : (
-          <p className={styles.empty}>No source is connected to {org.name}.</p>
+          <Empty>No source is connected to {org.name}.</Empty>
         )}
-        <div className={styles.connectActions}>
-          {!canConnect ? (
-            <span className="field-hint">Owners and admins connect and disconnect sources.</span>
-          ) : !githubReady ? (
-            <span className="field-hint">
-              Connecting GitHub needs {pool ? "the App's client ID and secret (GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET)" : "the Postgres database ingestion uses"}.
-            </span>
-          ) : (
-            <>
-              <span className="field-hint">Installs the ember-ingest GitHub App on the repositories you choose.</span>
+        {!canConnect ? (
+          <div className={connectActions}>
+            <span className="field-hint mr-auto">Owners and admins connect and disconnect sources.</span>
+          </div>
+        ) : (
+          <>
+            <ConnectRow
+              source="github"
+              ready={pool !== null && githubApp !== null}
+              needs={pool && "the App's client ID and secret (GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET)"}
+              hint="Installs the ember-ingest GitHub App on the repositories you choose."
+            >
               <a className="btn btn-secondary" href="/connect/github?existing=1">
                 Connect an existing GitHub installation
               </a>
-              <a className="btn btn-primary" href="/connect/github">
-                Connect GitHub
-              </a>
-            </>
-          )}
-        </div>
-        {canConnect && (
-          <div className={styles.connectActions}>
-            {!jiraReady ? (
-              <span className="field-hint">
-                Connecting Jira needs{" "}
-                {pool
-                  ? "the Atlassian app's client ID and secret, intake's address and the api key ring (JIRA_OAUTH_CLIENT_ID, JIRA_OAUTH_CLIENT_SECRET, JIRA_WEBHOOK_URL, SOURCE_CREDENTIALS_API_KEYS)"
-                  : "the Postgres database ingestion uses"}
-                .
-              </span>
-            ) : (
-              <>
-                <span className="field-hint">
-                  Ember reads Jira as the person who consents, and stops if they lose access. Consent as a Jira user kept for integrations, who can see
-                  the projects you want, rather than as yourself.
-                </span>
-                <a className="btn btn-primary" href="/connect/jira">
-                  Connect Jira
-                </a>
-              </>
-            )}
-          </div>
+            </ConnectRow>
+            <ConnectRow
+              source="jira"
+              ready={pool !== null && jira.config() !== null}
+              needs={
+                pool &&
+                "the Atlassian app's client ID and secret, intake's address and the api key ring (JIRA_OAUTH_CLIENT_ID, JIRA_OAUTH_CLIENT_SECRET, JIRA_WEBHOOK_URL, SOURCE_CREDENTIALS_API_KEYS)"
+              }
+              hint="Ember reads Jira as the person who consents, and stops if they lose access. Consent as a Jira user kept for integrations, who can see the projects you want, rather than as yourself."
+            />
+            <ConnectRow
+              source="slack"
+              ready={pool !== null && slack.config() !== null}
+              needs={pool && "the Slack app's client ID and secret and the api key ring (SLACK_CLIENT_ID, SLACK_CLIENT_SECRET, SOURCE_CREDENTIALS_API_KEYS)"}
+              hint="Installs the Ember app into a Slack workspace you can add apps to. It reads only the channels you invite it to, and never DMs."
+            />
+            <ConnectRow
+              source="gitlab"
+              ready={gitlabReady}
+              needs={pool && "intake's address and both key rings (GITLAB_WEBHOOK_URL, SOURCE_CREDENTIALS_API_KEYS, SOURCE_CREDENTIALS_WEBHOOK_KEYS)"}
+              hint="Connects a top-level group on GitLab.com or a self-managed instance with a read_api token, then the webhooks you add to it."
+            />
+          </>
         )}
-        {canConnect && (
-          <div className={styles.connectActions}>
-            {!slackReady ? (
-              <span className="field-hint">
-                Connecting Slack needs{" "}
-                {pool
-                  ? "the Slack app's client ID and secret and the api key ring (SLACK_CLIENT_ID, SLACK_CLIENT_SECRET, SOURCE_CREDENTIALS_API_KEYS)"
-                  : "the Postgres database ingestion uses"}
-                .
-              </span>
-            ) : (
-              <>
-                <span className="field-hint">
-                  Installs the Ember app into a Slack workspace you can add apps to. It reads only the channels you invite it to, and never DMs.
-                </span>
-                <a className="btn btn-primary" href="/connect/slack">
-                  Connect Slack
-                </a>
-              </>
-            )}
-          </div>
-        )}
-        {canConnect && (
-          <div className={styles.connectActions}>
-            {!gitlabReady ? (
-              <span className="field-hint">
-                Connecting GitLab needs{" "}
-                {pool
-                  ? "intake's address and both key rings (GITLAB_WEBHOOK_URL, SOURCE_CREDENTIALS_API_KEYS, SOURCE_CREDENTIALS_WEBHOOK_KEYS)"
-                  : "the Postgres database ingestion uses"}
-                .
-              </span>
-            ) : (
-              <>
-                <span className="field-hint">
-                  Connects a top-level group on GitLab.com or a self-managed instance with a read_api token, then the webhooks you add to it.
-                </span>
-                <a className="btn btn-primary" href="/connect/gitlab">
-                  Connect GitLab
-                </a>
-              </>
-            )}
-          </div>
-        )}
-      </section>
+      </Section>
 
-      <section className={styles.section} aria-labelledby="members">
-        <div className={styles.aside}>
-          <h2 id="members">Members</h2>
-        </div>
-        <ul className={styles.list} role="list">
+      <Section id="members" title="Members">
+        <List>
           {members.map((member) => (
-            <li key={member.id} className={styles.listRow}>
-              <div className={styles.listText}>
-                <b>{member.user.name}</b>
-                <span>{member.user.email}</span>
-              </div>
+            <ListRow key={member.id} title={member.user.name} detail={member.user.email}>
               <span className="badge">{member.role}</span>
-            </li>
+            </ListRow>
           ))}
-        </ul>
-      </section>
+        </List>
+      </Section>
 
       {inviter && (
-        <section className={styles.section} aria-labelledby="invite">
-          <div className={styles.aside}>
-            <h2 id="invite">Invite people</h2>
-          </div>
+        <Section id="invite" title="Invite people">
           <InviteForm organizationId={org.id} />
           <InvitationList
             invitations={invitations.map((i) => ({ id: i.id, email: i.email, role: i.role, expires: SHORT_DATE.format(i.expiresAt) }))}
           />
-        </section>
+        </Section>
       )}
 
       {isEmberAdmin(user.email) && !org.personal && (
-        <section className={styles.section} aria-labelledby="tenant">
-          <div className={styles.aside}>
-            <h2 id="tenant">Linked tenant</h2>
-          </div>
+        <Section id="tenant" title="Linked tenant">
           <TenantLinkForm organizationId={org.id} tenant={org.tenant} />
-        </section>
+        </Section>
       )}
 
-      <section className={styles.section} aria-labelledby="sources">
-        <div className={styles.aside}>
-          <h2 id="sources">Sources</h2>
-        </div>
-        <div className={styles.sources}>
+      <Section id="sources" title="Sources">
+        <div className="[&_[role=group]]:rounded-none [&_[role=group]]:border-0 [&_[role=group]]:border-b [&>div>:not([role=group])]:mx-4 [&>div>:not([role=group])]:mb-4">
           <SourcesForm initial={user.sources} mode="settings" />
         </div>
-      </section>
+      </Section>
 
-      <section id="preview-data" className={styles.section} aria-labelledby="preview">
-        <div className={styles.aside}>
-          <h2 id="preview">Preview data</h2>
-        </div>
+      <Section id="preview" anchor="preview-data" title="Preview data">
         <PreviewDataForm />
-      </section>
+      </Section>
 
-      <section className={styles.section} aria-labelledby="security">
-        <div className={styles.aside}>
-          <h2 id="security">Password</h2>
-        </div>
+      <Section id="security" title="Password">
         <PasswordForm />
-      </section>
+      </Section>
 
-      <section className={styles.section} aria-labelledby="session">
-        <div className={styles.aside}>
-          <h2 id="session">Session</h2>
-        </div>
-        <div className={styles.inline}>
+      <Section id="session" title="Session">
+        <div className="p-4">
           <SignOutButton className="btn btn-secondary" />
         </div>
-      </section>
-    </div>
+      </Section>
+    </SettingsPage>
   );
 }

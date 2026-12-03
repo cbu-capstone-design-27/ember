@@ -19,7 +19,7 @@ import {
   type SimulationLinkDatum,
   type SimulationNodeDatum,
 } from "d3-force";
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { initials } from "../../../components/avatar.tsx";
 import { SourceLogo } from "../../../components/brand.tsx";
 import { FitIcon, FilterIcon, MinusIcon, PlusIcon, RefreshIcon, SearchIcon, XIcon } from "../../../components/icons.tsx";
@@ -27,8 +27,13 @@ import { TYPE_COLOR, TYPE_ICON } from "../../../components/node-style.ts";
 import { ItemDetails } from "../../../components/preview/item-details.tsx";
 import { usePreview } from "../../../components/preview/store.tsx";
 import type { SourceId } from "../../../lib/sources.ts";
-import { NODE_TYPES, type EdgeType, type GraphEdge, type GraphNode, type NodeType } from "../../../lib/workspace/graph.ts";
-import styles from "./graph.module.css";
+import { NODE_TYPES, SOURCE_LABEL, sourceOf, type EdgeType, type GraphEdge, type GraphNode, type NodeType } from "../../../lib/workspace/graph.ts";
+
+const typeDot = "size-2 flex-none rounded-[50%]";
+const fieldset = "m-0 grid gap-px border-0 p-0";
+const legend = "px-0 pt-0 pb-1.5 text-xs font-medium text-fg";
+const check = "-mx-1.5 flex cursor-pointer items-center gap-2 rounded-sm px-1.5 py-1 text-sm transition-[background-color] hover:bg-surface-3";
+const checkbox = "m-0 [accent-color:var(--color-fg)]";
 
 type GroupKey = "github" | "jira" | "slack" | "people";
 
@@ -122,19 +127,15 @@ const LINK_DISTANCE: Partial<Record<EdgeType, number>> = {
   ASSIGNED_TO: 75,
 };
 
-const SOURCE_LABEL: Record<string, string> = { github: "GitHub", jira: "Jira", slack: "Slack", gitlab: "GitLab", teams: "Teams" };
-
 function groupOf(n: GraphNode): GroupKey {
   if (n.type === "Person") return "people";
-  const source = n.source ?? n.subgraph?.split("_").pop();
+  const source = sourceOf(n);
   return source === "github" || source === "jira" || source === "slack" ? source : "people";
 }
 
 /** Source filter key: Person nodes are cross-source and always shown. */
 function sourceKey(n: GraphNode): SourceId | null {
-  if (n.type === "Person") return null;
-  const s = n.source ?? n.subgraph?.split("_").pop();
-  return (s as SourceId) ?? null;
+  return n.type === "Person" ? null : (sourceOf(n) ?? null);
 }
 
 function hash(text: string): number {
@@ -149,15 +150,30 @@ function useMounted() {
   return mounted;
 }
 
+/** One button of the zoom column: borderless, divided from the next by a hairline. */
+function ZoomButton({ label, title, onClick, children }: { label: string; title: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className="btn btn-secondary btn-icon btn-sm rounded-none border-0 bg-transparent not-first:border-t not-first:border-t-line hover:bg-surface-3 focus-visible:-outline-offset-2"
+      onClick={onClick}
+      aria-label={label}
+      title={title}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function GraphExplorer(props: { focus?: string }) {
   // The layout needs real screen size and runs only in the browser.
   const mounted = useMounted();
   return (
-    <div className={styles.page}>
+    <div className="relative h-screen overflow-hidden bg-bg max-860:h-[calc(100vh-var(--spacing-topbar))]">
       {mounted ? (
         <Explorer {...props} />
       ) : (
-        <div className={styles.loading}>
+        <div className="flex h-full items-center justify-center gap-2 text-fg-3">
           <span className="spinner" aria-hidden="true" /> Laying out the graph…
         </div>
       )}
@@ -592,11 +608,11 @@ function Explorer({ focus }: { focus?: string }) {
   }, [active, adjacency]);
 
   const nodeClass = (n: GraphNode) => {
-    const cls = [styles.node];
-    if (!MAJOR.has(n.type)) cls.push(styles.minor);
-    if (n.id === selected) cls.push(styles.selected);
-    if (neighborhood) cls.push(neighborhood.has(n.id) ? styles.lit : styles.dim);
-    else if (matches.size) cls.push(matches.has(n.id) ? styles.lit : styles.dim);
+    const cls = ["graph-node"];
+    if (!MAJOR.has(n.type)) cls.push("minor");
+    if (n.id === selected) cls.push("selected");
+    if (neighborhood) cls.push(neighborhood.has(n.id) ? "lit" : "opacity-[0.14]");
+    else if (matches.size) cls.push(matches.has(n.id) ? "lit" : "opacity-[0.14]");
     return cls.join(" ");
   };
 
@@ -609,10 +625,10 @@ function Explorer({ focus }: { focus?: string }) {
 
   return (
     <>
-      <div ref={canvasRef} className={styles.canvas} data-zoom="mid">
+      <div ref={canvasRef} className="absolute inset-0 bg-[radial-gradient(var(--color-graph-bg-dot)_1px,transparent_1px)] bg-size-[22px_22px]" data-zoom="mid">
         <svg
           ref={svgRef}
-          className={styles.svg}
+          className="block size-full cursor-grab touch-none select-none active:cursor-grabbing"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -622,18 +638,18 @@ function Explorer({ focus }: { focus?: string }) {
         >
           <defs>
             <marker id="graph-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-              <path d="M0 1 9 5 0 9z" fill="var(--graph-edge-strong)" />
+              <path d="M0 1 9 5 0 9z" fill="var(--color-graph-edge-strong)" />
             </marker>
           </defs>
           <g ref={viewportRef}>
             {grouped && (
-              <g className={styles.hulls} aria-hidden="true">
+              <g className="pointer-events-none" aria-hidden="true">
                 {(Object.keys(GROUP_STYLE) as GroupKey[])
                   .filter((g) => sim.nodes.some((n) => n.group === g))
                   .map((g) => (
                     <g key={g}>
                       <path
-                        className={styles.hull}
+                        className="fill-fg stroke-fg opacity-[0.02] [stroke-linejoin:round]"
                         strokeWidth={HULL_PAD * 2}
                         ref={(el) => {
                           if (el) hullPaths.current.set(g, el);
@@ -641,20 +657,20 @@ function Explorer({ focus }: { focus?: string }) {
                         }}
                       />
                       <text
-                        className={styles.hullLabel}
+                        className="graph-hull-label stroke-[6px] text-sm font-medium"
                         ref={(el) => {
                           if (el) hullLabels.current.set(g, el);
                           else hullLabels.current.delete(g);
                         }}
                       >
                         {GROUP_STYLE[g].label}
-                        <tspan className={styles.hullSub}>{g === "people" ? "  resolved across sources" : `  ${tenant}_${g}`}</tspan>
+                        <tspan className="fill-fg-3 font-mono text-2xs font-normal tracking-[0]">{g === "people" ? "  resolved across sources" : `  ${tenant}_${g}`}</tspan>
                       </text>
                     </g>
                   ))}
               </g>
             )}
-            <g className={styles.edges}>
+            <g>
               {visibleEdges.map((e) => (
                 <line
                   key={e.id}
@@ -662,12 +678,12 @@ function Explorer({ focus }: { focus?: string }) {
                     if (el) edgeEls.current.set(e.id, el);
                     else edgeEls.current.delete(e.id);
                   }}
-                  className={edgeLit(e) ? styles.edgeLit : active ? styles.edgeDim : styles.edge}
+                  className={`fill-none transition-[opacity] duration-180 ${edgeLit(e) ? "stroke-graph-edge-strong stroke-[1.25]" : active ? "stroke-graph-edge stroke-[0.75] opacity-30" : "stroke-graph-edge stroke-[0.75]"}`}
                   markerEnd={edgeLit(e) ? "url(#graph-arrow)" : undefined}
                 />
               ))}
             </g>
-            <g className={styles.edgeLabels}>
+            <g className="pointer-events-none">
               {visibleEdges.filter(edgeLit).map((e) => (
                 <text
                   key={e.id}
@@ -675,7 +691,7 @@ function Explorer({ focus }: { focus?: string }) {
                     if (el) labelEls.current.set(e.id, el);
                     else labelEls.current.delete(e.id);
                   }}
-                  className={styles.edgeLabel}
+                  className="graph-edge-label font-mono text-[0.5rem] tracking-[0.04em] [dominant-baseline:middle]"
                   x={(((sim.byId.get(e.source)?.x ?? 0) + (sim.byId.get(e.target)?.x ?? 0)) / 2).toFixed(1)}
                   y={(((sim.byId.get(e.source)?.y ?? 0) + (sim.byId.get(e.target)?.y ?? 0)) / 2).toFixed(1)}
                 >
@@ -702,17 +718,17 @@ function Explorer({ focus }: { focus?: string }) {
                     onPointerEnter={() => setHovered(n.id)}
                     onPointerLeave={() => setHovered((h) => (h === n.id ? null : h))}
                   >
-                    <circle className={styles.halo} r={s.r + 6} />
-                    <circle className={styles.dot} r={s.r} data-state={n.state} />
+                    <circle className="graph-halo" r={s.r + 6} />
+                    <circle className="graph-dot" r={s.r} data-state={n.state} />
                     {n.type === "Person" ? (
-                      <text className={styles.initials} dy="0.35em">
+                      <text className="pointer-events-none fill-(--c) text-[0.625rem] font-semibold tracking-[0.02em] [text-anchor:middle]" dy="0.35em">
                         {initials(n.label)}
                       </text>
                     ) : s.r >= 9 ? (
-                      <Icon className={styles.glyph} x={-s.r * 0.55} y={-s.r * 0.55} width={s.r * 1.1} height={s.r * 1.1} />
+                      <Icon className="pointer-events-none stroke-2 text-(--c)" x={-s.r * 0.55} y={-s.r * 0.55} width={s.r * 1.1} height={s.r * 1.1} />
                     ) : null}
-                    {flag && <circle className={styles.flag} data-severity={flag.severity} cx={s.r * 0.75} cy={-s.r * 0.75} r={4.5} />}
-                    <text className={styles.label} y={s.r + 13}>
+                    {flag && <circle className="fill-fg-3 stroke-bg stroke-2 data-[severity=high]:fill-accent data-[severity=medium]:fill-fg-2" data-severity={flag.severity} cx={s.r * 0.75} cy={-s.r * 0.75} r={4.5} />}
+                    <text className="graph-label" y={s.r + 13}>
                       {n.label}
                     </text>
                   </g>
@@ -724,11 +740,11 @@ function Explorer({ focus }: { focus?: string }) {
       </div>
 
       {/* Search */}
-      <div className={styles.searchBox}>
-        <SearchIcon className={`icon ${styles.searchIcon}`} />
+      <div className="absolute top-4 left-4 z-5 flex h-control-lg w-[min(25rem,calc(100%-2rem))] items-center gap-2 rounded-md border border-line bg-surface pr-2 pl-3 transition-[border-color] focus-within:border-accent">
+        <SearchIcon className="icon text-fg-3" />
         <input
           ref={searchRef}
-          className={styles.searchInput}
+          className="h-full min-w-0 flex-1 border-0 bg-transparent text-fg outline-none placeholder:text-fg-3"
           placeholder="Search people, tickets, PRs, messages…"
           value={query}
           onChange={(e) => {
@@ -764,14 +780,14 @@ function Explorer({ focus }: { focus?: string }) {
           </span>
         )}
         {results.length > 0 && (
-          <ul id="graph-search-results" className={styles.results} role="listbox">
+          <ul id="graph-search-results" className="absolute inset-x-0 top-[calc(100%+0.375rem)] rounded-md border border-line bg-surface p-1 shadow-lg" role="listbox">
             {results.map((r, i) => (
               <li
                 key={r.id}
                 id={`result-${i}`}
                 role="option"
                 aria-selected={i === searchIndex}
-                className={styles.result}
+                className="flex cursor-pointer items-center gap-3 rounded-sm p-2 aria-selected:bg-surface-3"
                 onPointerDown={(e) => {
                   e.preventDefault();
                   reveal(r.id);
@@ -779,10 +795,10 @@ function Explorer({ focus }: { focus?: string }) {
                 }}
                 onPointerEnter={() => setSearchIndex(i)}
               >
-                <span className={styles.typeDot} style={{ background: TYPE_COLOR[r.type] }} />
-                <span className={styles.resultText}>
-                  <span className={styles.resultLabel}>{r.title}</span>
-                  <span className={styles.resultMeta}>
+                <span className={typeDot} style={{ background: TYPE_COLOR[r.type] }} />
+                <span className="grid min-w-0">
+                  <span className="truncate font-medium">{r.title}</span>
+                  <span className="truncate text-xs text-fg-3">
                     {NODE_TYPES[r.type].label} · {r.subtitle}
                   </span>
                 </span>
@@ -790,22 +806,22 @@ function Explorer({ focus }: { focus?: string }) {
             ))}
           </ul>
         )}
-        {query && results.length === 0 && <div className={styles.results}><p className={styles.noResults}>No matches</p></div>}
+        {query && results.length === 0 && <div className="absolute inset-x-0 top-[calc(100%+0.375rem)] list-none rounded-md border border-line bg-surface p-1 shadow-lg"><p className="p-2 text-fg-3">No matches</p></div>}
       </div>
 
       {/* Filters */}
-      <aside className={`${styles.filters} ${filtersOpen ? "" : styles.filtersClosed}`} aria-label="Graph filters">
-        <button type="button" className={styles.filtersToggle} onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen}>
+      <aside className={`absolute top-[calc(1rem+var(--spacing-control-lg)+0.5rem)] left-4 z-5 max-h-[calc(100%-9rem)] overflow-y-auto rounded-md border border-line bg-surface max-860:w-auto max-860:max-w-[calc(100%-2rem)] ${filtersOpen ? "w-66" : "w-auto"}`} aria-label="Graph filters">
+        <button type="button" className="flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent p-3 text-sm font-semibold text-fg [&_svg]:text-fg-3" onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen}>
           <FilterIcon /> <span>Filters</span>
-          {hiddenCount > 0 && <span className="badge">{hiddenCount} hidden</span>}
+          {hiddenCount > 0 && <span className="badge ml-auto">{hiddenCount} hidden</span>}
         </button>
         {filtersOpen && (
-          <div className={styles.filtersBody}>
-            <fieldset className={styles.fieldset}>
-              <legend>Subgraphs</legend>
+          <div className="grid gap-4 px-3 pb-3">
+            <fieldset className={fieldset}>
+              <legend className={legend}>Subgraphs</legend>
               {availableSources.map((s) => (
-                <label key={s} className={styles.check}>
-                  <input
+                <label key={s} className={check}>
+                  <input className={checkbox}
                     type="checkbox"
                     checked={sources.has(s)}
                     onChange={() =>
@@ -819,17 +835,17 @@ function Explorer({ focus }: { focus?: string }) {
                   />
                   <SourceLogo source={s} size={14} />
                   <span>{SOURCE_LABEL[s]}</span>
-                  <code className={styles.subgraph}>
+                  <code className="ml-auto text-2xs text-fg-3">
                     {tenant}_{s}
                   </code>
                 </label>
               ))}
             </fieldset>
-            <fieldset className={styles.fieldset}>
-              <legend>Node types</legend>
+            <fieldset className={fieldset}>
+              <legend className={legend}>Node types</legend>
               {TYPE_ORDER.filter((t) => typeCounts.has(t)).map((t) => (
-                <label key={t} className={styles.check} title={NODE_TYPES[t].description}>
-                  <input
+                <label key={t} className={check} title={NODE_TYPES[t].description}>
+                  <input className={checkbox}
                     type="checkbox"
                     checked={types.has(t)}
                     onChange={() =>
@@ -841,14 +857,14 @@ function Explorer({ focus }: { focus?: string }) {
                       })
                     }
                   />
-                  <span className={styles.typeDot} style={{ background: TYPE_COLOR[t] }} />
+                  <span className={typeDot} style={{ background: TYPE_COLOR[t] }} />
                   <span>{NODE_TYPES[t].plural}</span>
-                  <span className={styles.count}>{typeCounts.get(t)}</span>
+                  <span className="ml-auto text-xs text-fg-3 tabular-nums">{typeCounts.get(t)}</span>
                 </label>
               ))}
             </fieldset>
-            <label className={styles.switchRow}>
-              <input type="checkbox" role="switch" checked={grouped} onChange={() => setGrouped((g) => !g)} />
+            <label className="flex cursor-pointer items-center gap-2 border-t border-t-line pt-3 text-sm">
+              <input className={checkbox} type="checkbox" role="switch" checked={grouped} onChange={() => setGrouped((g) => !g)} />
               <span>Group by source</span>
             </label>
           </div>
@@ -856,20 +872,20 @@ function Explorer({ focus }: { focus?: string }) {
       </aside>
 
       {/* Zoom */}
-      <div className={styles.zoom} role="group" aria-label="Zoom">
-        <button type="button" className="btn btn-secondary btn-icon btn-sm" onClick={() => zoomBy(1.25)} aria-label="Zoom in" title="Zoom in (+)">
+      <div
+        className={`absolute z-5 grid overflow-hidden rounded-md border border-line bg-surface transition-[right] duration-180 ${selectedNode ? "right-98 bottom-4 max-860:right-4 max-860:bottom-[calc(50%+1rem)]" : "right-4 bottom-4"}`}
+        role="group" aria-label="Zoom">
+        <ZoomButton label="Zoom in" title="Zoom in (+)" onClick={() => zoomBy(1.25)}>
           <PlusIcon />
-        </button>
-        <button type="button" className="btn btn-secondary btn-icon btn-sm" onClick={() => zoomBy(0.8)} aria-label="Zoom out" title="Zoom out (-)">
+        </ZoomButton>
+        <ZoomButton label="Zoom out" title="Zoom out (-)" onClick={() => zoomBy(0.8)}>
           <MinusIcon />
-        </button>
-        <button type="button" className="btn btn-secondary btn-icon btn-sm" onClick={() => fit()} aria-label="Fit to screen" title="Fit to screen (0)">
+        </ZoomButton>
+        <ZoomButton label="Fit to screen" title="Fit to screen (0)" onClick={() => fit()}>
           <FitIcon />
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-icon btn-sm"
-          aria-label="Re-run layout"
+        </ZoomButton>
+        <ZoomButton
+          label="Re-run layout"
           title="Re-run layout"
           onClick={() => {
             for (const n of sim.nodes) {
@@ -883,23 +899,23 @@ function Explorer({ focus }: { focus?: string }) {
           }}
         >
           <RefreshIcon />
-        </button>
+        </ZoomButton>
       </div>
 
-      <p className={styles.status}>
+      <p className="pointer-events-none absolute bottom-4 left-4 z-3 text-xs text-fg-3 tabular-nums max-860:hidden">
         {visibleNodes.length} nodes · {visibleEdges.length} relationships · Preview data
       </p>
 
       {selectedNode && (
-        <aside className={styles.panel} aria-label={`Details for ${selectedNode.title}`}>
-          <div className={styles.panelHead}>
-            <span className={styles.panelHeadTitle}>Details</span>
+        <aside className="absolute inset-y-4 right-4 z-6 flex w-90 animate-[panel-in_280ms_var(--ease-out)] flex-col rounded-lg border border-line bg-surface shadow-lg max-860:inset-x-2 max-860:top-auto max-860:bottom-2 max-860:h-1/2 max-860:w-auto" aria-label={`Details for ${selectedNode.title}`}>
+          <div className="flex items-center gap-2 border-b border-b-line py-2 pr-2 pl-4">
+            <span className="text-sm font-semibold">Details</span>
             <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => select(null)} aria-label="Close details" style={{ marginLeft: "auto" }}>
               <XIcon />
             </button>
           </div>
-          <div className={styles.panelBody}>
-            <ItemDetails key={selectedNode.id} id={selectedNode.id} onOpen={reveal} inGraph />
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5 [&>*]:flex-none">
+            <ItemDetails key={selectedNode.id} id={selectedNode.id} onOpen={reveal} />
           </div>
         </aside>
       )}

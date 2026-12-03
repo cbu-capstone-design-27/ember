@@ -12,7 +12,6 @@ import { initials } from "../avatar.tsx";
 import { SourceLogo } from "../brand.tsx";
 import type { MiniGraph } from "./data.ts";
 import { useInView, useReducedMotion } from "./in-view.tsx";
-import styles from "./graph.module.css";
 
 /** Types that are labelled without a hover. */
 const LABELLED = new Set(["WorkItem", "Change", "Person", "Container", "Decision"]);
@@ -44,13 +43,13 @@ export function MiniGraphView({ graph }: { graph: MiniGraph }) {
   return (
     <div
       ref={ref}
-      className={styles.graph}
+      className="mini-graph"
       data-settled={settled || reduced}
       role="img"
       aria-label={`CHK-131 and ${graph.nodes.length - 1} records linked to it in the preview knowledge graph`}
       onPointerLeave={() => setHover(null)}
     >
-      <svg className={styles.edges} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <svg className="absolute inset-0 size-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {graph.edges.map((e) => {
           const a = byId.get(e.source)!;
           const b = byId.get(e.target)!;
@@ -76,7 +75,7 @@ export function MiniGraphView({ graph }: { graph: MiniGraph }) {
         return (
           <div
             key={n.id}
-            className={styles.node}
+            className="mini-node"
             data-depth={n.depth}
             data-person={n.source === null || undefined}
             data-up={n.up || undefined}
@@ -85,10 +84,10 @@ export function MiniGraphView({ graph }: { graph: MiniGraph }) {
             style={{ left: `${n.x}%`, top: `${n.y}%`, ["--delay" as string]: `${n.depth * 220 + i * 25}ms` }}
             onPointerEnter={() => setHover(n.id)}
           >
-            <span className={styles.dot}>
+            <span className="mini-dot">
               {n.source ? <SourceLogo source={n.source} size={n.depth === 0 ? 22 : n.depth === 1 ? 16 : 13} /> : <span>{initials(n.label)}</span>}
             </span>
-            {showLabel && <span className={styles.label}>{n.depth === 0 ? n.label : short(n.label)}</span>}
+            {showLabel && <span className="mini-label">{n.depth === 0 ? n.label : short(n.label)}</span>}
           </div>
         );
       })}
