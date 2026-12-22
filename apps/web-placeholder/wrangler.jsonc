@@ -1,0 +1,10 @@
+// Placeholder only: static Worker serving public/ at ember-ai.dev until apps/web ships. Deploy: npx wrangler deploy
+{
+  "name": "ember-coming-soon",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./public" },
+  "routes": [
+    { "pattern": "ember-ai.dev", "custom_domain": true },
+    { "pattern": "www.ember-ai.dev", "custom_domain": true }
+  ]
+}
